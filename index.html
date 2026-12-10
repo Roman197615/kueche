@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unsere Küche</title>
+  <meta name="theme-color" content="#FBF7F0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Unsere Küche">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <main id="view" aria-live="polite">
+      <div class="loading"><div class="spinner"></div><p>Küche wird vorbereitet …</p></div>
+    </main>
+
+    <button id="fab-mic" class="fab" data-act="voice" aria-label="Spracheingabe">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+    </button>
+
+    <nav id="tabbar" aria-label="Hauptnavigation">
+      <a href="#/start" data-tab="start"><span class="ti">🏡</span><span>Start</span></a>
+      <a href="#/rezepte" data-tab="rezepte"><span class="ti">📖</span><span>Rezepte</span></a>
+      <a href="#/woche" data-tab="woche"><span class="ti">🗓️</span><span>Woche</span></a>
+      <a href="#/einkauf" data-tab="einkauf"><span class="ti">🧺</span><span>Einkauf</span></a>
+      <a href="#/vorrat" data-tab="vorrat"><span class="ti">🥕</span><span>Vorrat</span></a>
+    </nav>
+  </div>
+
+  <div id="sheet-backdrop" hidden></div>
+  <section id="sheet" role="dialog" aria-modal="true" hidden></section>
+  <div id="toast" role="status" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

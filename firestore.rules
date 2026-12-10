@@ -1,0 +1,15 @@
+rules_version = '2';
+// Nur Anna und Roman dürfen den gemeinsamen Haushalt lesen und schreiben.
+// → Die beiden E-Mail-Adressen unten durch eure echten ersetzen
+//   (genau so, wie ihr sie in Firebase › Authentication angelegt habt).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function familie() {
+      return request.auth != null
+        && request.auth.token.email in ['anna@beispiel.at', 'roman@beispiel.at'];
+    }
+    match /households/{haushalt}/{rest=**} {
+      allow read, write: if familie();
+    }
+  }
+}
