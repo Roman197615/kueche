@@ -17,7 +17,14 @@
 //   appId: "1:1234567890:web:abc123",
 // };
 
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: "AIzaSyDck5gx5h6HM0Zk1eQaWYmyFz14bMKIYGM",
+  authDomain: "unsere-kueche-c0806.firebaseapp.com",
+  projectId: "unsere-kueche-c0806",
+  storageBucket: "unsere-kueche-c0806.firebasestorage.app",
+  messagingSenderId: "1015164217847",
+  appId: "1:1015164217847:web:ace6079126087d745966f2",
+};
 
 // Name des gemeinsamen Haushalts in der Datenbank (nicht ändern,
 // sobald Daten gespeichert sind).
