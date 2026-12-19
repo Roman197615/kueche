@@ -1,0 +1,298 @@
+// Datenschicht: gleiche Funktionen für „lokal am Gerät“ (IndexedDB) und „synchronisiert“ (Firebase).
+import { firebaseConfig, HAUSHALT_ID } from './config.js';
+
+export const SAMMLUNGEN = ['recipes', 'pantry', 'plan', 'shopping'];
+
+export const STANDARD_EINSTELLUNGEN = {
+  persons: 4,
+  geminiKey: '',
+  geminiModel: 'gemini-flash-latest',
+  aiOn: true,
+  foodMemory: {},
+  lastBackup: null,
+};
+
+export const state = {
+  recipes: [],
+  pantry: [],
+  plan: [],
+  shopping: [],
+  settings: { ...STANDARD_EINSTELLUNGEN },
+  mode: 'local', // 'local' | 'firebase'
+  user: null,
+  ready: false,
+  needsLogin: false,
+  online: navigator.onLine,
+};
+
+const hoerer = new Set();
+export function onChange(fn) { hoerer.add(fn); return () => hoerer.delete(fn); }
+let geplant = false;
+function melden() {
+  if (geplant) return;
+  geplant = true;
+  queueMicrotask(() => { geplant = false; for (const f of hoerer) try { f(); } catch (e) { console.error(e); } });
+}
+
+export function neueId() {
+  if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
+function sauber(obj) {
+  return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
+}
+
+window.addEventListener('online', () => { state.online = true; melden(); });
+window.addEventListener('offline', () => { state.online = false; melden(); });
+
+// ═══════════════ Lokaler Speicher (IndexedDB) ═══════════════
+const lokal = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('unsere-kueche', 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        for (const s of [...SAMMLUNGEN, 'settings', 'photos']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const s = t.objectStore(store);
+      const r = fn(s);
+      t.oncomplete = () => res(r && 'result' in r ? r.result : undefined);
+      t.onerror = () => rej(t.error);
+    });
+  },
+  all(store) { return this.tx(store, 'readonly', (s) => s.getAll()); },
+  get(store, id) { return this.tx(store, 'readonly', (s) => s.get(id)); },
+  put(store, obj) { return this.tx(store, 'readwrite', (s) => s.put(obj)); },
+  del(store, id) { return this.tx(store, 'readwrite', (s) => s.delete(id)); },
+  clear(store) { return this.tx(store, 'readwrite', (s) => s.clear()); },
+
+  async start() {
+    this.db = await this.open();
+    for (const c of SAMMLUNGEN) state[c] = await this.all(c);
+    const s = await this.get('settings', 'main');
+    state.settings = { ...STANDARD_EINSTELLUNGEN, ...(s || {}) };
+    delete state.settings.id;
+    try { await navigator.storage?.persist?.(); } catch (e) { /* egal */ }
+  },
+  async save(c, obj) { await this.put(c, sauber(obj)); },
+  async remove(c, id) { await this.del(c, id); },
+  async saveSettings(s) { await this.put('settings', sauber({ ...s, id: 'main' })); },
+  async getPhoto(id) { const p = await this.get('photos', id); return p ? p.data : null; },
+  async savePhoto(id, data) { await this.put('photos', { id, data }); },
+  async deletePhoto(id) { await this.del('photos', id); },
+  async allPhotos() { return this.all('photos'); },
+};
+
+// ═══════════════ Firebase (Sync zwischen Geräten) ═══════════════
+const FB_V = '10.14.1';
+const fb = {
+  m: null, db: null, auth: null, unsub: [],
+  async laden() {
+    const [app, fs, au] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-auth.js`),
+    ]);
+    this.m = { ...app, ...fs, ...au };
+    const a = app.initializeApp(firebaseConfig);
+    try {
+      this.db = fs.initializeFirestore(a, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+    } catch (e) {
+      this.db = fs.getFirestore(a);
+    }
+    this.auth = au.getAuth(a);
+  },
+  ref(c, id) { return this.m.doc(this.db, 'households', HAUSHALT_ID, c, id); },
+  col(c) { return this.m.collection(this.db, 'households', HAUSHALT_ID, c); },
+
+  async start() {
+    await this.laden();
+    return new Promise((res) => {
+      let erstes = true;
+      this.m.onAuthStateChanged(this.auth, async (user) => {
+        state.user = user ? { email: user.email, uid: user.uid } : null;
+        this.stopListen();
+        if (user) {
+          state.needsLogin = false;
+          await this.listen();
+        } else {
+          state.needsLogin = true;
+          for (const c of SAMMLUNGEN) state[c] = [];
+        }
+        melden();
+        if (erstes) { erstes = false; res(); }
+      });
+    });
+  },
+  listen() {
+    return new Promise((res) => {
+      let offen = SAMMLUNGEN.length + 1;
+      const fertig = () => { if (--offen === 0) res(); };
+      const timer = setTimeout(() => { offen = -99; res(); }, 10000);
+      for (const c of SAMMLUNGEN) {
+        let erst = true;
+        this.unsub.push(this.m.onSnapshot(this.col(c), (snap) => {
+          state[c] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          melden();
+          if (erst) { erst = false; fertig(); }
+        }, (err) => { console.error(c, err); fehlerMelden(err); if (erst) { erst = false; fertig(); } }));
+      }
+      let erst = true;
+      this.unsub.push(this.m.onSnapshot(this.ref('settings', 'main'), (snap) => {
+        state.settings = { ...STANDARD_EINSTELLUNGEN, ...(snap.exists() ? snap.data() : {}) };
+        melden();
+        if (erst) { erst = false; fertig(); if (offen <= 0) clearTimeout(timer); }
+      }, (err) => { console.error(err); fehlerMelden(err); if (erst) { erst = false; fertig(); } }));
+    });
+  },
+  stopListen() { for (const u of this.unsub) u(); this.unsub = []; },
+  async save(c, obj) { await this.m.setDoc(this.ref(c, obj.id), sauber(obj)); },
+  async remove(c, id) { await this.m.deleteDoc(this.ref(c, id)); },
+  async saveSettings(s) { await this.m.setDoc(this.ref('settings', 'main'), sauber(s)); },
+  async getPhoto(id) {
+    const s = await this.m.getDoc(this.ref('photos', id));
+    return s.exists() ? s.data().data : null;
+  },
+  async savePhoto(id, data) { await this.m.setDoc(this.ref('photos', id), { data }); },
+  async deletePhoto(id) { await this.m.deleteDoc(this.ref('photos', id)); },
+  async allPhotos() {
+    const s = await this.m.getDocs(this.col('photos'));
+    return s.docs.map((d) => ({ id: d.id, data: d.data().data }));
+  },
+  async login(email, pw) { await this.m.signInWithEmailAndPassword(this.auth, email, pw); },
+  async logout() { await this.m.signOut(this.auth); },
+};
+
+let adapter = lokal;
+let fehlerFn = null;
+export function onError(fn) { fehlerFn = fn; }
+function fehlerMelden(e) {
+  console.error(e);
+  const code = e && e.code ? String(e.code) : '';
+  let text = 'Speichern hat nicht geklappt.';
+  if (code.includes('permission')) text = 'Keine Berechtigung – bist du mit dem richtigen Konto angemeldet?';
+  if (fehlerFn) fehlerFn(text);
+}
+
+export async function start() {
+  if (firebaseConfig && firebaseConfig.apiKey) {
+    state.mode = 'firebase';
+    adapter = fb;
+    try {
+      await fb.start();
+    } catch (e) {
+      console.error('Firebase nicht erreichbar – lokaler Modus', e);
+      state.mode = 'local';
+      adapter = lokal;
+      state.needsLogin = false;
+      await lokal.start();
+      state.fbFehler = true;
+    }
+  } else {
+    await lokal.start();
+  }
+  state.ready = true;
+  melden();
+}
+
+// ═══════════════ Öffentliche Funktionen ═══════════════
+
+/** Speichert ein Objekt (neu oder geändert). Gibt die id zurück. */
+export function speichern(c, obj) {
+  const neu = { ...obj, id: obj.id || neueId(), updatedAt: Date.now() };
+  if (!obj.createdAt) neu.createdAt = Date.now();
+  const liste = state[c];
+  const i = liste.findIndex((x) => x.id === neu.id);
+  if (i >= 0) liste[i] = neu; else liste.push(neu);
+  melden();
+  adapter.save(c, neu).catch(fehlerMelden);
+  return neu.id;
+}
+
+export function aendern(c, id, teil) {
+  const alt = state[c].find((x) => x.id === id);
+  if (!alt) return;
+  return speichern(c, { ...alt, ...teil });
+}
+
+export function loeschen(c, id) {
+  state[c] = state[c].filter((x) => x.id !== id);
+  melden();
+  adapter.remove(c, id).catch(fehlerMelden);
+}
+
+/** Mehrere Änderungen auf einmal: { save: [[c,obj]], remove: [[c,id]] } */
+export function stapel({ save = [], remove = [] }) {
+  const ids = [];
+  for (const [c, id] of remove) { state[c] = state[c].filter((x) => x.id !== id); adapter.remove(c, id).catch(fehlerMelden); }
+  for (const [c, obj] of save) {
+    const neu = { ...obj, id: obj.id || neueId(), updatedAt: Date.now(), createdAt: obj.createdAt || Date.now() };
+    const i = state[c].findIndex((x) => x.id === neu.id);
+    if (i >= 0) state[c][i] = neu; else state[c].push(neu);
+    adapter.save(c, neu).catch(fehlerMelden);
+    ids.push(neu.id);
+  }
+  melden();
+  return ids;
+}
+
+export function einstellungen(teil) {
+  state.settings = { ...state.settings, ...teil };
+  melden();
+  adapter.saveSettings(state.settings).catch(fehlerMelden);
+}
+
+const fotoCache = new Map();
+export async function foto(id) {
+  if (!id) return null;
+  if (fotoCache.has(id)) return fotoCache.get(id);
+  try {
+    const d = await adapter.getPhoto(id);
+    if (d) fotoCache.set(id, d);
+    return d;
+  } catch (e) { return null; }
+}
+export async function fotoSpeichern(dataUrl) {
+  const id = neueId();
+  fotoCache.set(id, dataUrl);
+  await adapter.savePhoto(id, dataUrl).catch(fehlerMelden);
+  return id;
+}
+export function fotoLoeschen(id) {
+  if (!id) return;
+  fotoCache.delete(id);
+  adapter.deletePhoto(id).catch(() => {});
+}
+
+export async function login(email, pw) { return fb.login(email, pw); }
+export async function logout() { return fb.logout(); }
+
+/** Sicherung als Objekt */
+export async function exportieren() {
+  const daten = { app: 'unsere-kueche', version: 1, erstellt: new Date().toISOString(), settings: { ...state.settings } };
+  for (const c of SAMMLUNGEN) daten[c] = state[c];
+  try { daten.photos = await adapter.allPhotos(); } catch (e) { daten.photos = []; }
+  return daten;
+}
+
+/** Sicherung einspielen (ersetzt alles mit gleicher id, ergänzt den Rest) */
+export async function importieren(daten) {
+  if (!daten || daten.app !== 'unsere-kueche') throw new Error('Das ist keine Sicherung dieser App.');
+  for (const p of daten.photos || []) { fotoCache.set(p.id, p.data); await adapter.savePhoto(p.id, p.data); }
+  const save = [];
+  for (const c of SAMMLUNGEN) for (const o of daten[c] || []) save.push([c, o]);
+  stapel({ save });
+  if (daten.settings) {
+    const { geminiKey, ...rest } = daten.settings;
+    einstellungen({ ...rest, geminiKey: state.settings.geminiKey || geminiKey || '' });
+  }
+}
