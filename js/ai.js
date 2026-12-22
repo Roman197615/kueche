@@ -11,11 +11,26 @@ export function kiBereit() {
   return !!(s.geminiKey && s.aiOn !== false && navigator.onLine);
 }
 
-async function gemini(prompt, { json = true, key, model } = {}) {
+const PAUSE = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Ist Google kurz überlastet (500/503/504), versuchen wir es bis zu zweimal nochmal – meist klappt es dann.
+async function gemini(prompt, opt = {}) {
+  const pausen = [1200, 2500];
+  for (let versuch = 0; ; versuch++) {
+    try {
+      return await geminiEinmal(prompt, opt);
+    } catch (e) {
+      if (!e.kurzfristig || versuch >= pausen.length) throw e;
+      await PAUSE(pausen[versuch]);
+    }
+  }
+}
+
+async function geminiEinmal(prompt, { json = true, key, model } = {}) {
   const k = key || state.settings.geminiKey;
   const m = model || state.settings.geminiModel || 'gemini-flash-latest';
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 30000);
+  const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
     const res = await fetch(`${BASIS_URL}${encodeURIComponent(m)}:generateContent`, {
       method: 'POST',
@@ -33,7 +48,10 @@ async function gemini(prompt, { json = true, key, model } = {}) {
       if (res.status === 403) msg = 'Der KI-Schlüssel hat keinen Zugriff (oder Gemini ist in dieser Region gesperrt).';
       if (res.status === 404) msg = `Das KI-Modell „${m}“ gibt es nicht (mehr). In den Einstellungen ein anderes eintragen.`;
       if (res.status === 429) msg = 'Gratis-Kontingent für heute/diese Minute aufgebraucht – kurz warten.';
-      throw new Error(msg);
+      if ([500, 503, 504].includes(res.status)) msg = 'Die KI ist gerade überlastet – bitte gleich nochmal versuchen.';
+      const fehler = new Error(msg);
+      fehler.kurzfristig = [500, 503, 504].includes(res.status);
+      throw fehler;
     }
     const data = await res.json();
     const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
