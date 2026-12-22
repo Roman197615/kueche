@@ -1,7 +1,7 @@
 // Optionale KI über Google Gemini (Gratis-Schlüssel aus Google AI Studio).
 // Ohne Schlüssel oder ohne Internet arbeitet die App mit der eingebauten Erkennung (parser.js).
 import { state } from './store.js';
-import { nachschlagen, rezeptFinden, gross, iso, plusTage, EINHEITEN, TAGS } from './parser.js';
+import { nachschlagen, rezeptFinden, lebensmittelErkennen, gross, iso, plusTage, EINHEITEN, TAGS } from './parser.js';
 import { KATEGORIEN } from './data/lebensmittel.js';
 
 const BASIS_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -92,9 +92,14 @@ function kiUmwandeln(r, { standardPersonen }) {
   const memory = state.settings.foodMemory || {};
   const ziel = ['vorrat', 'einkauf', 'entfernen', 'plan', 'rezept'].includes(r.ziel) ? r.ziel : null;
   const einheit = (u) => (EINHEITEN.includes(u) ? u : u === 'Stück' ? '' : '');
-  const items = (r.items || []).filter((i) => i && i.name).map((i) => {
+  const items = (r.items || []).filter((i) => i && i.name).flatMap((i) => {
+    // Hat die KI mehrere Dinge zu einem Eintrag zusammengefasst („Milch, Brot, Topfen, Mehl“), trennen wir sie wieder
+    const teile = lebensmittelErkennen(String(i.name), memory);
+    if (teile.length >= 3 || (teile.length > 1 && /[,;]/.test(i.name))) {
+      return teile.map((t) => ({ ...t, storage: ['k', 'g', 'v'].includes(i.lagerort) ? i.lagerort : t.storage, expires: t.expires || null }));
+    }
     const info = nachschlagen(i.name, memory);
-    return {
+    return [{
       qty: typeof i.menge === 'number' ? i.menge : null,
       unit: einheit(i.einheit),
       name: gross(i.name),
@@ -103,7 +108,7 @@ function kiUmwandeln(r, { standardPersonen }) {
       storage: ['k', 'g', 'v'].includes(i.lagerort) ? i.lagerort : info.storage,
       expires: /^\d{4}-\d{2}-\d{2}$/.test(i.ablauf || '') ? i.ablauf : null,
       bekannt: true,
-    };
+    }];
   });
   const plan = (r.plan || []).filter((p) => p && p.gericht).map((p) => {
     const f = rezeptFinden(p.gericht, state.recipes);

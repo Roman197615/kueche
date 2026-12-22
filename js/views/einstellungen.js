@@ -1,5 +1,6 @@
 // Einstellungen: Personen, KI-Schlüssel, Sync, Sicherung
 import { state, einstellungen, exportieren, importieren, logout } from '../store.js';
+import { KATEGORIEN, bereichFolge } from '../data/lebensmittel.js';
 import { esc, toast, zeichnen, fragen } from '../ui.js';
 import { kiTesten } from '../ai.js';
 import { beispieleLaden } from './rezepte.js';
@@ -19,6 +20,13 @@ function render() {
       <div class="kv" style="align-items:center"><span>Standard-Personen</span>
         <span class="stepper"><button data-act="pers" data-d="-1">−</button><span class="val">${s.persons}</span><button data-act="pers" data-d="1">＋</button></span></div>
       <p class="small muted">Wird beim Einplanen und für die Mengen verwendet – pro Gericht änderbar.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-bottom:8px">🛒 Weg durch den Supermarkt</h2>
+      <p class="small muted" style="margin-bottom:8px">So ist die Einkaufsliste sortiert. Mit den Pfeilen an euren Markt anpassen.</p>
+      ${bereichFolge(s.bereichFolge).map((k, i, alle) => `<div class="kv" style="align-items:center"><span>${i + 1}. ${KATEGORIEN[k].icon} ${KATEGORIEN[k].name}</span>
+        <span class="stepper"><button data-act="weg" data-k="${k}" data-d="-1" aria-label="${KATEGORIEN[k].name} nach oben" ${i === 0 ? 'disabled' : ''}>↑</button><button data-act="weg" data-k="${k}" data-d="1" aria-label="${KATEGORIEN[k].name} nach unten" ${i === alle.length - 1 ? 'disabled' : ''}>↓</button></span></div>`).join('')}
     </div>
 
     <div class="card">
@@ -68,6 +76,14 @@ function render() {
 
 const aktionen = {
   pers: (el) => { einstellungen({ persons: Math.max(1, Math.min(20, state.settings.persons + +el.dataset.d)) }); },
+  weg: (el) => {
+    const folge = bereichFolge(state.settings.bereichFolge);
+    const i = folge.indexOf(el.dataset.k);
+    const j = i + +el.dataset.d;
+    if (i < 0 || j < 0 || j >= folge.length) return;
+    [folge[i], folge[j]] = [folge[j], folge[i]];
+    einstellungen({ bereichFolge: folge });
+  },
   abmelden: async () => { if (await fragen('Abmelden?', 'Danach musst du dich auf diesem Gerät neu anmelden.', 'Abmelden')) await logout(); },
   'k-test': async (el) => {
     const key = document.getElementById('k-key').value.trim();

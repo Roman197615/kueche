@@ -174,6 +174,7 @@ const FUELL_PHRASEN = [
   '(ist|sind) (aus|leer|weg|alle|aufgebraucht|verbraucht|gegessen|abgelaufen|kaputt|schlecht)',
   'nicht mehr da', 'nicht mehr',
   'aufgebraucht', 'verbraucht', 'ausgegangen', 'gegessen', 'weggeworfen', 'abgelaufen',
+  'unbedingt', 'dringend', 'gerne', 'vielleicht', 'eventuell', 'wieder', 'natürlich', 'halt', 'also', 'genug',
   'noch', 'bitte', 'auch', 'außerdem', 'ausserdem', 'dann', 'zusätzlich', 'mal', 'einfach', 'eingefroren', 'gekauft', 'neu',
   'nachkaufen', 'besorgen', 'kaufen', 'kauf', 'schreib', 'schreibe', 'setz', 'setze', 'notier', 'notiere', 'füg', 'füge', 'hinzu', 'hinzufügen',
   'dazu', 'entferne', 'entfernen', 'lösche', 'löschen', 'streiche', 'streichen', 'nimm', 'raus', 'heraus', 'vorhanden', 'übrig', 'okay', 'ok', 'so',
@@ -270,7 +271,7 @@ export function eintragZerlegen(text) {
   let name = w.slice(i).join(' ').replace(/^[,.;:\-–\s]+|[,.;:\-–\s]+$/g, '');
   // „Paprika drei Stück“ – Menge am Ende
   if (qty == null) {
-    const m = name.match(/^(.*\S)\s+(\d+(?:[.,]\d+)?|\p{L}+)\s*(\p{L}+)?$/u);
+    const m = name.match(/^(.*?\S)\s+(\d+(?:[.,]\d+)?|\p{L}+)\s*(\p{L}+)?$/u);
     if (m) {
       const q2 = zahl(m[2]);
       const u2 = m[3] ? EINHEIT_INDEX.get(m[3].toLowerCase()) : '';
@@ -292,6 +293,56 @@ function zerteilen(text) {
     .filter(Boolean);
 }
 
+// ---------- Aufzählungen ohne Beistrich (Diktat) trennen ----------
+
+const BEIWORT = /^((bio|tk|coca)|(rot|gelb|grün|weiß|schwarz|braun|neu|klein|groß|frisch|reif|haltbar|gemischt|gerieben|passiert|getrocknet)(e|er|es|en)?|\p{L}+(isch|ig|lich)(e|er|es|en))$/iu;
+const VERBINDUNG = /^(von|vom|an|mit|ohne|aus|in|im|für|zum|zur|à|a|x)$/i;
+
+/** „Klopapier Küchenrolle 6 Äpfel“ → ['Klopapier', 'Küchenrolle', '6 Äpfel'] */
+function aufzaehlungTrennen(text, memory = {}) {
+  const w = text.replace(/(\d)\s*([a-zA-ZäöüÄÖÜß]+)/g, (m, d, u) => (EINHEIT_INDEX.has(u.toLowerCase()) ? `${d} ${u}` : m))
+    .split(/\s+/).filter(Boolean);
+  const istZahl = (s) => s != null && zahl(s) != null;
+  const istEinheit = (s) => s != null && EINHEIT_INDEX.has(s.toLowerCase());
+  const bekannt = (s) => {
+    if (BEIWORT.test(s)) return false;
+    // klein geschrieben nur bei Treffer im Wörterbuch, sonst ist es eher ein Eigenschaftswort
+    if (s[0] === s[0].toLowerCase()) return varianten(norm(s)).some((v) => INDEX.has(v));
+    return nachschlagen(s, memory).bekannt;
+  };
+  const beiwort = (s) => !bekannt(s) && (BEIWORT.test(s) || s[0] === s[0].toLowerCase());
+
+  const teile = [];
+  let akt = [], hatName = false;
+  const neu = () => { if (akt.length) teile.push(akt.join(' ')); akt = []; hatName = false; };
+
+  for (let i = 0; i < w.length; i++) {
+    // Namen aus mehreren Wörtern („gelbe Rüben“, „Crème fraîche“) zusammenlassen
+    let n = Math.min(4, w.length - i);
+    while (n > 1 && !INDEX.has(norm(w.slice(i, i + n).join(' ')))) n--;
+    if (n > 1) {
+      if (hatName) neu();
+      akt.push(...w.slice(i, i + n)); hatName = true; i += n - 1;
+      continue;
+    }
+    const s = w[i];
+    if (istZahl(s) || istEinheit(s)) {
+      // Menge am Schluss („Paprika drei Stück“) gehört noch dazu, sonst beginnt etwas Neues
+      if (hatName && !w.slice(i).every((x) => istZahl(x) || istEinheit(x))) neu();
+    } else if (VERBINDUNG.test(s)) {
+      hatName = false;
+    } else if (beiwort(s)) {
+      if (hatName && w.slice(i + 1).some((x) => !beiwort(x))) neu();
+    } else {
+      if (hatName) neu();
+      hatName = true;
+    }
+    akt.push(s);
+  }
+  neu();
+  return teile;
+}
+
 /**
  * Lebensmittel aus freiem Text: „Ich habe noch drei Paprika, zwei Zucchini, Feta, Eier und einen Becher Sauerrahm.“
  * → [{ qty, unit, name, key, cat, storage, expires }]
@@ -308,14 +359,16 @@ export function lebensmittelErkennen(text, memory = {}) {
     const { datum, rest } = ablaufFinden(seg);
     const sauber = fuellRaus(rest);
     if (!sauber) continue;
-    const e = eintragZerlegen(sauber);
-    if (!e.name || e.name.length < 2) continue;
-    if (/^(ich|wir|es|und|oder|mit|für|zum|zur)$/i.test(e.name)) continue;
-    const info = nachschlagen(e.name, memory);
-    items.push({
-      qty: e.qty, unit: e.unit, name: e.name, key: info.key, cat: info.cat,
-      storage: ort || einzigerOrt || zuletzt || info.storage, expires: datum, bekannt: info.bekannt,
-    });
+    for (const teil of aufzaehlungTrennen(sauber, memory)) {
+      const e = eintragZerlegen(teil);
+      if (!e.name || e.name.length < 2) continue;
+      if (/^(ich|wir|es|und|oder|mit|für|zum|zur)$/i.test(e.name)) continue;
+      const info = nachschlagen(e.name, memory);
+      items.push({
+        qty: e.qty, unit: e.unit, name: e.name, key: info.key, cat: info.cat,
+        storage: ort || einzigerOrt || zuletzt || info.storage, expires: datum, bekannt: info.bekannt,
+      });
+    }
   }
   return items;
 }

@@ -48,6 +48,19 @@ pruef('Ablaufdatum erkannt', /-12-14$/.test(r[1]?.expires || ''), J(r[1]));
 pruef('Paradeiser = Tomaten', nachschlagen('Paradeiser').key === nachschlagen('Tomate').key);
 pruef('Vollkornspaghetti → Nudeln', nachschlagen('Vollkornspaghetti').cat === 'trocken');
 
+// Aufzählungen ohne Beistrich (Diktat)
+const namen = (t) => lebensmittelErkennen(t).map((i) => [i.qty, i.unit, i.name].filter(Boolean).join(' '));
+for (const [t, soll] of [
+  ['Klopapier Küchenrolle Äpfel Mandarinen Rindfleisch', ['Klopapier', 'Küchenrolle', 'Äpfel', 'Mandarinen', 'Rindfleisch']],
+  ['klopapier küchenrolle äpfel', ['Klopapier', 'Küchenrolle', 'Äpfel']],
+  ['Milch 6 Eier 2 Liter Apfelsaft Brot', ['Milch', '6 Eier', '2 l Apfelsaft', 'Brot']],
+  ['Katzenfutter Milch Batterien', ['Katzenfutter', 'Milch', 'Batterien']],
+  ['rote Paprika gelbe Rüben Griechisches Joghurt', ['Rote Paprika', 'Gelbe Rüben', 'Griechisches Joghurt']],
+  ['Bio Milch Crème fraîche', ['Bio Milch', 'Crème fraîche']],
+  ['Paprika drei Stück', ['3 Paprika']],
+  ['500g Faschiertes Zwiebel', ['500 g Faschiertes', 'Zwiebel']],
+]) pruef('Trennen: ' + t, J(namen(t)) === J(soll), J(namen(t)));
+
 // Absicht
 pruef('Absicht Vorrat', absichtErkennen('Ich habe noch drei Paprika') === 'vorrat');
 pruef('Absicht Einkauf', absichtErkennen('Schreib Milch auf die Einkaufsliste') === 'einkauf');

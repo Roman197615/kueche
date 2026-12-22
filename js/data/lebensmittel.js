@@ -18,6 +18,13 @@ export const KATEGORIEN = {
   sonst: { name: 'Sonstiges', icon: '🛒', order: 11 },
 };
 
+/** Bereiche in der Reihenfolge, in der ihr durch den Supermarkt geht (eigene Reihenfolge zuerst). */
+export function bereichFolge(eigene = []) {
+  const standard = Object.keys(KATEGORIEN).sort((a, b) => KATEGORIEN[a].order - KATEGORIEN[b].order);
+  const gewaehlt = (eigene || []).filter((k) => KATEGORIEN[k]);
+  return [...gewaehlt, ...standard.filter((k) => !gewaehlt.includes(k))];
+}
+
 export const LAGERORTE = {
   k: { name: 'Kühlschrank', icon: '🧊' },
   g: { name: 'Gefrierschrank', icon: '❄️' },

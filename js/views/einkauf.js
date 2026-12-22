@@ -1,7 +1,7 @@
 // Einkaufsliste: aus Wochenplan erzeugen, abhaken, Gekauftes in den Vorrat
 import { state, speichern, aendern, loeschen, stapel, einstellungen } from '../store.js';
 import { mengeText, EINHEITEN, nachschlagen, gross } from '../parser.js';
-import { KATEGORIEN } from '../data/lebensmittel.js';
+import { KATEGORIEN, bereichFolge } from '../data/lebensmittel.js';
 import { listeErzeugen } from '../shopping.js';
 import { esc, toast, zeichnen, vonIso, heute, iso, wochenStart, wocheTage, datumKurz, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, fragen } from '../ui.js';
 import { schnellEingabe, vorratHinzufuegen, zahlFeld } from './eingabe.js';
@@ -15,7 +15,8 @@ function gruppiert(items) {
     if (!g.has(c)) g.set(c, []);
     g.get(c).push(it);
   }
-  return [...g.entries()].sort((a, b) => KATEGORIEN[a[0]].order - KATEGORIEN[b[0]].order);
+  const folge = bereichFolge(state.settings.bereichFolge);
+  return [...g.entries()].sort((a, b) => folge.indexOf(a[0]) - folge.indexOf(b[0]));
 }
 
 function zeile(it) {
