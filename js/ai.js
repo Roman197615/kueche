@@ -30,17 +30,24 @@ async function geminiEinmal(prompt, { json = true, key, model } = {}) {
   const k = key || state.settings.geminiKey;
   const m = model || state.settings.geminiModel || 'gemini-flash-latest';
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
+  const timer = setTimeout(() => ctrl.abort(), 45000);
   try {
-    const res = await fetch(`${BASIS_URL}${encodeURIComponent(m)}:generateContent`, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, ...(json ? { responseMimeType: 'application/json' } : {}) },
-      }),
-    });
+    let res;
+    try {
+      res = await fetch(`${BASIS_URL}${encodeURIComponent(m)}:generateContent`, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.2, ...(json ? { responseMimeType: 'application/json' } : {}) },
+        }),
+      });
+    } catch (e) {
+      // „Fetch is aborted“ & Co. in verständliche Worte fassen
+      if (e.name === 'AbortError') throw new Error(`Die KI hat in 45 Sekunden nicht geantwortet (Modell „${m}“). Google ist gerade wohl überlastet – später nochmal versuchen oder ein anderes Modell eintragen.`);
+      throw new Error('Keine Verbindung zur KI – ist das Internet an? (Manche Werbeblocker oder VPNs sperren Google-Dienste.)');
+    }
     if (!res.ok) {
       let msg = `Fehler ${res.status}`;
       try { const e = await res.json(); msg = e.error?.message || msg; } catch (e) { /* egal */ }
