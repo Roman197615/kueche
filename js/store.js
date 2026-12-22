@@ -206,10 +206,15 @@ export async function start() {
 
 // ═══════════════ Öffentliche Funktionen ═══════════════
 
+/** E-Mail der angemeldeten Person (nur mit Sync) – damit die andere sieht, wer etwas eingetragen hat. */
+export function ichEmail() {
+  return state.mode === 'firebase' && state.user?.email ? state.user.email.toLowerCase() : '';
+}
+
 /** Speichert ein Objekt (neu oder geändert). Gibt die id zurück. */
 export function speichern(c, obj) {
   const neu = { ...obj, id: obj.id || neueId(), updatedAt: Date.now() };
-  if (!obj.createdAt) neu.createdAt = Date.now();
+  if (!obj.createdAt) { neu.createdAt = Date.now(); if (ichEmail()) neu.by = ichEmail(); }
   const liste = state[c];
   const i = liste.findIndex((x) => x.id === neu.id);
   if (i >= 0) liste[i] = neu; else liste.push(neu);
@@ -236,6 +241,7 @@ export function stapel({ save = [], remove = [] }) {
   for (const [c, id] of remove) { state[c] = state[c].filter((x) => x.id !== id); adapter.remove(c, id).catch(fehlerMelden); }
   for (const [c, obj] of save) {
     const neu = { ...obj, id: obj.id || neueId(), updatedAt: Date.now(), createdAt: obj.createdAt || Date.now() };
+    if (!obj.createdAt && ichEmail()) neu.by = ichEmail();
     const i = state[c].findIndex((x) => x.id === neu.id);
     if (i >= 0) state[c][i] = neu; else state[c].push(neu);
     adapter.save(c, neu).catch(fehlerMelden);

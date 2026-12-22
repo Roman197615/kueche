@@ -2,7 +2,8 @@
 import { state } from '../store.js';
 import { MAHLZEITEN, mengeText } from '../parser.js';
 import { vorschlaege, baldAblaufend } from '../suggest.js';
-import { esc, heute, iso, wochenStart, wocheTage, TAGKURZ, datumLang, ablaufText, fotoHtml, emojiFuer, ansicht } from '../ui.js';
+import { esc, heute, iso, wochenStart, wocheTage, TAGKURZ, datumLang, ablaufText, fotoHtml, emojiFuer, ansicht, zeichnen } from '../ui.js';
+import { neuVomAnderen, gesehenSetzen } from '../neues.js';
 import { LAGERORTE } from '../data/lebensmittel.js';
 import { kochenOeffnen } from './vorrat.js';
 import { beispieleLaden } from './rezepte.js';
@@ -36,12 +37,18 @@ function render() {
   const bald = baldAblaufend(state.pantry, 3);
   const sugg = vorschlaege(state.recipes, state.pantry, state.settings.foodMemory, { max: 3 });
   const leer = !state.recipes.length && !state.pantry.length && !state.plan.length;
+  const neu = neuVomAnderen();
 
   return `
     <div class="head">
       <div><div class="greeting">${gruss()}</div><h1 style="font-size:26px">${datumLang(h)}</h1></div>
       <div class="head-actions"><a class="icon-btn" href="#/einstellungen" aria-label="Einstellungen" style="text-decoration:none">⚙️</a></div>
     </div>
+
+    ${neu.length ? `<div class="card salbei">
+      <div class="card-title"><h2>🆕 Neu</h2><button class="link-btn" data-act="gesehen">Gesehen ✓</button></div>
+      ${neu.map((p) => p.zeilen.map((z) => `<p style="margin:0 0 8px">${z.icon} <b>${esc(p.wer)}</b> ${esc(z.text)}:<br><span class="muted">${esc(z.namen.slice(0, 5).join(', '))}${z.namen.length > 5 ? ` … und ${z.namen.length - 5} mehr` : ''}</span></p>`).join('')).join('')}
+    </div>` : ''}
 
     ${leer ? `<div class="card salbei">
       <h2 style="margin-bottom:6px">Willkommen in eurer Küche 🌿</h2>
@@ -98,6 +105,7 @@ function render() {
 }
 
 const aktionen = {
+  gesehen: () => { gesehenSetzen(); zeichnen(); },
   kochen: () => kochenOeffnen(),
   beispiele: () => beispieleLaden(),
   ort: (el) => { ansicht.vorratOrt = el.dataset.ort; location.hash = '#/vorrat'; },
