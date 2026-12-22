@@ -58,6 +58,9 @@ for (const [t, soll] of [
   ['rote Paprika gelbe Rüben Griechisches Joghurt', ['Rote Paprika', 'Gelbe Rüben', 'Griechisches Joghurt']],
   ['Bio Milch Crème fraîche', ['Bio Milch', 'Crème fraîche']],
   ['Paprika drei Stück', ['3 Paprika']],
+  ['zweimal Trauben dreimal Gurke Zweimal Paprika einmal Zwiebel', ['2 Trauben', '3 Gurke', '2 Paprika', '1 Zwiebel']],
+  ['2x Paprika, 3 x Zwiebel und 2 mal Gurke', ['2 Paprika', '3 Zwiebel', '2 Gurke']],
+  ['zwei Mal Trauben', ['2 Trauben']],
   ['500g Faschiertes Zwiebel', ['500 g Faschiertes', 'Zwiebel']],
 ]) pruef('Trennen: ' + t, J(namen(t)) === J(soll), J(namen(t)));
 

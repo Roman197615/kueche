@@ -58,6 +58,8 @@ const ZAHLEN = {
   eineinhalb: 1.5, anderthalb: 1.5, zweieinhalb: 2.5, dreieinhalb: 3.5, viereinhalb: 4.5,
   viertel: 0.25, dreiviertel: 0.75,
   paar: 2, einige: 3, mehrere: 3,
+  // „zweimal Paprika“ = 2 Paprika
+  einmal: 1, zweimal: 2, dreimal: 3, viermal: 4, fünfmal: 5, sechsmal: 6, siebenmal: 7, achtmal: 8, neunmal: 9, zehnmal: 10, zwölfmal: 12,
 };
 
 function zahl(w) {
@@ -357,7 +359,8 @@ export function lebensmittelErkennen(text, memory = {}) {
     const ort = lagerortIm(seg);
     if (ort) zuletzt = ort;
     const { datum, rest } = ablaufFinden(seg);
-    const sauber = fuellRaus(rest);
+    // „2x Paprika“, „2 x Paprika“ → „2 Paprika“
+    const sauber = fuellRaus(rest).replace(/(\d)\s*[x×](?=\s)/gi, '$1');
     if (!sauber) continue;
     for (const teil of aufzaehlungTrennen(sauber, memory)) {
       const e = eintragZerlegen(teil);
