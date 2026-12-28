@@ -6,6 +6,8 @@ import {
 } from '../parser.js';
 import { KATEGORIEN, LAGERORTE } from '../data/lebensmittel.js';
 import { zusammenfuehren } from '../shopping.js';
+import { berechnen, mitHerkunft } from '../planliste.js';
+import { planAbgleichen } from '../planaktion.js';
 import { kiBereit, kiVerstehen } from '../ai.js';
 import { spracheMoeglich, zuhoeren, stoppen } from '../voice.js';
 import {
@@ -361,7 +363,17 @@ export function vorratHinzufuegen(items, still = false) {
 export function einkaufHinzufuegen(items, still = false) {
   const u = rueckgaengigMacher();
   for (const it of items) {
-    const gleich = zusammenfuehren(state.shopping, it);
+    // Steht das schon aus dem Wochenplan auf der Liste? Dann dort dazurechnen (eine Zeile).
+    const ausPlan = state.shopping.find((x) => !x.checked && x.key === it.key && (x.quellen || x.basis));
+    if (ausPlan) {
+      const neu = mitHerkunft(ausPlan);
+      const b = basis(it.qty, it.unit);
+      neu.basis.push({ qty: b.qty, unit: b.unit, titel: [] });
+      u.vorher('shopping', ausPlan.id);
+      speichern('shopping', berechnen(neu, state.pantry, state.settings.foodMemory));
+      continue;
+    }
+    const gleich = zusammenfuehren(state.shopping.filter((x) => !x.covered), it);
     if (gleich) { u.vorher('shopping', gleich.id); speichern('shopping', gleich); }
     else {
       const id = speichern('shopping', { name: it.name, key: it.key, qty: it.qty, unit: it.unit || '', cat: it.cat || nachschlagen(it.name, state.settings.foodMemory).cat, checked: false, source: 'manual' });
@@ -399,12 +411,14 @@ export function ausVorratNehmen(items) {
 
 export function planSpeichern(eintraege) {
   const u = rueckgaengigMacher();
+  const listen = [];
   for (const p of eintraege) {
     const id = speichern('plan', { date: p.date, meal: p.meal, title: p.title.trim(), recipeId: p.recipeId || null, persons: p.persons || state.settings.persons });
     u.neu('plan', id);
+    listen.push(planAbgleichen(id));
   }
   sheetZu();
-  toast(`${eintraege.length} ${eintraege.length === 1 ? 'Mahlzeit' : 'Mahlzeiten'} eingeplant`, () => u.undo());
+  toast(`${eintraege.length} ${eintraege.length === 1 ? 'Mahlzeit' : 'Mahlzeiten'} eingeplant`, () => { for (const l of listen.reverse()) l.zurueck(); u.undo(); });
 }
 
 /** Kurze Texteingabe (Einkauf/Vorrat-Feld): direkt speichern, ohne Prüf-Bildschirm */

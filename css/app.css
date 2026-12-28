@@ -295,3 +295,6 @@ hr.soft { border: 0; border-top: 1px solid var(--beige); margin: 14px 0; }
 .ph img, .hero img { display: block; }
 details summary { list-style: none; }
 details summary::-webkit-details-marker { display: none; }
+
+/* Gemischte Mengen („2 Packung + 310 g“) dürfen umbrechen */
+.check-row .qty { white-space: normal; max-width: 34%; text-align: right; }

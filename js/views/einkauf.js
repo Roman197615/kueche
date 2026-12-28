@@ -2,7 +2,8 @@
 import { state, speichern, aendern, loeschen, stapel, einstellungen } from '../store.js';
 import { mengeText, EINHEITEN, nachschlagen, gross } from '../parser.js';
 import { KATEGORIEN, bereichFolge } from '../data/lebensmittel.js';
-import { listeErzeugen } from '../shopping.js';
+import { anzeigeMenge } from '../shopping.js';
+import { abgleich, berechnen, mitHerkunft } from '../planliste.js';
 import { esc, toast, zeichnen, vonIso, heute, iso, wochenStart, wocheTage, datumKurz, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, fragen } from '../ui.js';
 import { schnellEingabe, vorratHinzufuegen, zahlFeld } from './eingabe.js';
 
@@ -23,8 +24,9 @@ function zeile(it) {
   return `<li class="row check-row ${it.checked ? 'done' : ''}" data-act="abhaken" data-id="${esc(it.id)}">
     <span class="check">${it.checked ? '✓' : ''}</span>
     <div class="grow"><div class="title">${esc(it.name)}</div>
-      ${it.hinweis || (it.recipes || []).length ? `<div class="meta">${esc(it.hinweis || '')}${it.hinweis && (it.recipes || []).length ? ' · ' : ''}${esc((it.recipes || []).slice(0, 2).join(', '))}</div>` : ''}</div>
-    <span class="qty">${esc(mengeText(it.qty, it.unit))}</span>
+      ${it.hinweis ? `<div class="meta">${esc(it.hinweis)}</div>` : ''}
+      ${(it.recipes || []).map((r) => `<div class="meta">${esc(r)}</div>`).join('')}</div>
+    <span class="qty">${esc(anzeigeMenge(it))}</span>
     <button class="icon-btn" style="width:40px;height:40px;font-size:16px;background:transparent" data-act="bearbeiten" data-id="${esc(it.id)}" aria-label="Bearbeiten">⋯</button>
   </li>`;
 }
@@ -61,7 +63,7 @@ function render() {
       <div class="section-label" data-act="zuhause" style="cursor:pointer">🏡 Schon zu Hause (${zuHause.length}) ${zuHauseOffen ? '▾' : '▸'}</div>
       ${zuHauseOffen ? `<div class="card" style="padding:4px 12px"><ul class="list">${zuHause.map((it) => `
         <li class="row"><div class="grow"><div class="title">${esc(it.name)}</div><div class="meta">${esc(it.hinweis || '')}</div></div>
-        <span class="qty">${esc(mengeText(it.qty, it.unit))}</span>
+        <span class="qty">${esc(anzeigeMenge(it))}</span>
         <button class="btn soft small" data-act="doch-kaufen" data-id="${esc(it.id)}">Doch kaufen</button></li>`).join('')}</ul></div>` : ''}` : ''}
 
     ${alle.length ? '<button class="link-btn" data-act="alles-weg" style="display:block;margin:18px auto 0">Ganze Liste leeren</button>' : ''}
@@ -80,25 +82,40 @@ function erzeugenOeffnen() {
   ];
   const anzahl = (b) => state.plan.filter((p) => p.date >= b.von && p.date <= b.bis && p.recipeId).length;
   sheetOeffnen(`${sheetKopf('Einkaufsliste erzeugen')}
-    <p class="muted" style="margin:-6px 0 14px">Ich rechne alle Zutaten zusammen, ziehe ab, was ihr zu Hause habt, und sortiere nach Supermarkt-Bereichen.</p>
+    <p class="muted" style="margin:-6px 0 14px">Neue Gerichte landen von selbst auf der Liste. Hier kannst du sie für einen Zeitraum neu berechnen, z. B. nachdem sich der Vorrat geändert hat.</p>
     <div class="stack">${bereiche.map((b) => `<button class="btn ${anzahl(b) ? 'soft' : 'beige'} block" data-act="bereich" data-von="${b.von}" data-bis="${b.bis}" style="justify-content:space-between">
       <span>${b.name}<br><small style="font-weight:500">${datumKurz(vonIso(b.von))} – ${datumKurz(vonIso(b.bis))}</small></span><span>${anzahl(b)} Gerichte</span></button>`).join('')}</div>
     <p class="small muted" style="margin-top:12px">Selbst hinzugefügte Artikel bleiben erhalten. Gerichte ohne Rezept werden übersprungen.</p>`, {
     bereich: (el) => {
       const eintraege = state.plan.filter((p) => p.date >= el.dataset.von && p.date <= el.dataset.bis && p.recipeId);
       if (!eintraege.length) { toast('In diesem Zeitraum ist nichts mit Rezept geplant.'); return; }
-      const { liste, zuHause } = listeErzeugen(eintraege, state.recipes, state.pantry, state.settings.foodMemory);
-      const alt = state.shopping.filter((x) => (x.source === 'plan' && !x.checked) || x.covered);
-      stapel({
-        remove: alt.map((x) => ['shopping', x.id]),
-        save: [
-          ...liste.map((it) => ['shopping', { ...it, checked: false, source: 'plan' }]),
-          ...zuHause.map((it) => ['shopping', { ...it, checked: false, source: 'plan', covered: true }]),
-        ],
-      });
+      neuBerechnen(eintraege);
       sheetZu();
-      toast(`${liste.length} Artikel auf der Liste${zuHause.length ? ` · ${zuHause.length} schon zu Hause` : ''}`);
+      const offen = state.shopping.filter((x) => !x.checked && !x.covered).length;
+      const daheim = state.shopping.filter((x) => x.covered).length;
+      toast(`${offen} Artikel auf der Liste${daheim ? ` · ${daheim} schon zu Hause` : ''}`);
     },
+  });
+}
+
+/** Gerichte neu auf die Liste rechnen. Selbst Hinzugefügtes und Abgehaktes bleibt. */
+function neuBerechnen(eintraege) {
+  const mem = state.settings.foodMemory;
+  // Listen aus der früheren Art (ohne Herkunft) werden wie bisher ersetzt
+  let liste = state.shopping.filter((x) => x.quellen || x.basis || !((x.source === 'plan' && !x.checked) || x.covered));
+  const anwenden = (planId, neu) => {
+    const { save, remove } = abgleich(liste, planId, neu, state.pantry, mem);
+    const ids = new Set([...remove, ...save.map((x) => x.id)]);
+    liste = [...liste.filter((x) => !ids.has(x.id)), ...save];
+  };
+  // Anteile von Gerichten, die nicht mehr im Plan stehen, fallen weg
+  const imPlan = new Set(state.plan.map((p) => p.id));
+  for (const id of new Set(liste.flatMap((x) => (x.quellen || []).map((q) => q.plan)))) if (!imPlan.has(id)) anwenden(id, null);
+  for (const entry of eintraege) anwenden(entry.id, { entry, recipe: state.recipes.find((r) => r.id === entry.recipeId) });
+  const neuIds = new Set(liste.map((x) => x.id));
+  stapel({
+    remove: state.shopping.filter((x) => !neuIds.has(x.id)).map((x) => ['shopping', x.id]),
+    save: liste.filter((x) => !state.shopping.includes(x)).map((x) => ['shopping', x]),
   });
 }
 
@@ -119,7 +136,11 @@ function bearbeitenOeffnen(id) {
       const q = parseFloat(document.getElementById('a-menge').value.replace(',', '.'));
       const cat = document.getElementById('a-kat').value;
       const key = nachschlagen(name, state.settings.foodMemory).key;
-      aendern('shopping', id, { name, key, qty: isNaN(q) ? null : q, unit: document.getElementById('a-einheit').value, cat });
+      const qty = isNaN(q) ? null : q;
+      const unit = document.getElementById('a-einheit').value;
+      // Menge von Hand geändert → der Artikel gehört jetzt euch und wird nicht mehr nachgerechnet
+      const vonHand = zahlFeld(qty) !== zahlFeld(it.qty) || unit !== (it.unit || '');
+      aendern('shopping', id, vonHand ? { name, key, qty, unit, cat, quellen: null, basis: null, teile: null, mengen: null } : { name, key, cat });
       if (cat !== it.cat) {
         const mem = { ...(state.settings.foodMemory || {}) };
         mem[key] = { ...(mem[key] || {}), cat, storage: mem[key]?.storage || nachschlagen(name).storage };
@@ -142,12 +163,17 @@ const aktionen = {
   hinzu: (el) => { const t = el.value.trim(); if (!t) return; schnellEingabe(t, 'einkauf'); el.value = ''; },
   erzeugen: () => erzeugenOeffnen(),
   zuhause: () => { zuHauseOffen = !zuHauseOffen; zeichnen(); },
-  'doch-kaufen': (el) => aendern('shopping', el.dataset.id, { covered: false, hinweis: 'trotzdem kaufen' }),
+  'doch-kaufen': (el) => {
+    const it = state.shopping.find((x) => x.id === el.dataset.id);
+    if (!it) return;
+    if (it.quellen) speichern('shopping', berechnen({ ...mitHerkunft(it), doch: true }, state.pantry, state.settings.foodMemory));
+    else aendern('shopping', it.id, { covered: false, hinweis: 'trotzdem kaufen' });
+  },
   fertig: () => {
     const gekauft = state.shopping.filter((x) => x.checked && !x.covered);
-    const items = gekauft.map((x) => {
+    const items = gekauft.flatMap((x) => {
       const info = nachschlagen(x.name, state.settings.foodMemory);
-      return { name: x.name, key: info.key, qty: x.qty, unit: x.unit, storage: info.storage, cat: x.cat, expires: null };
+      return (x.teile || [x]).map((t) => ({ name: x.name, key: info.key, qty: t.qty, unit: t.unit, storage: info.storage, cat: x.cat, expires: null }));
     }).filter((x) => x.cat !== 'drogerie');
     vorratHinzufuegen(items, true);
     stapel({ remove: gekauft.map((x) => ['shopping', x.id]) });

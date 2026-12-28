@@ -127,7 +127,7 @@ export function fotoHtml(photoId, emoji = '🍽️') {
 }
 
 /** Bild verkleinern → JPEG-DataURL (~150 KB) */
-export async function bildVerkleinern(file, max = 1000) {
+export async function bildVerkleinern(file, max = 1000, grenze = 400000) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
@@ -138,7 +138,7 @@ export async function bildVerkleinern(file, max = 1000) {
     c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, 0, 0, w, h);
     let q = 0.75, data = c.toDataURL('image/jpeg', q);
-    while (data.length > 400000 && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+    while (data.length > grenze && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
     return data;
   } finally { URL.revokeObjectURL(url); }
 }

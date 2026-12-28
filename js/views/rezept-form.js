@@ -121,8 +121,9 @@ function einlesen() {
   v.querySelectorAll('[data-si]').forEach((el) => { entwurf.steps[+el.dataset.si] = el.value; });
 }
 
+// Neu zeichnen. Vorher NICHT nochmal einlesen: die alten Felder würden gelöschte Zeilen wieder überschreiben.
+// Jede Aktion ruft einlesen() selbst auf, bevor sie den Entwurf ändert.
 function neu() {
-  einlesen();
   const v = document.getElementById('view');
   const y = window.scrollY;
   v.innerHTML = render(entwurf.id);
@@ -153,9 +154,12 @@ const aktionen = {
     toast('Foto wird vorbereitet …');
     try {
       const data = await bildVerkleinern(file);
+      einlesen();
       if (entwurf.photoId && altesFoto === null) altesFoto = entwurf.photoId;
       else if (entwurf.photoId) fotoLoeschen(entwurf.photoId);
-      entwurf.photoId = await fotoSpeichern(data);
+      const fotoId = await fotoSpeichern(data);
+      einlesen();
+      entwurf.photoId = fotoId;
       neu();
     } catch (e) { toast('Das Foto konnte nicht gelesen werden.'); }
   },

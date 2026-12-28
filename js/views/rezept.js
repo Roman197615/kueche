@@ -7,6 +7,7 @@ import { esc, fotoHtml, emojiFuer, zeichnen, toast } from '../ui.js';
 import { einkaufHinzufuegen, ausVorratNehmen } from './eingabe.js';
 import { einplanenOeffnen } from './woche.js';
 import { entwurfLeeren } from './rezept-form.js';
+import { rezeptPdf } from './rezeptbuch.js';
 
 const personenJe = new Map(); // gewählte Personenanzahl je Rezept (nur Anzeige)
 
@@ -60,6 +61,7 @@ function render(id) {
     ${r.notes ? `<div class="card beige"><h3 style="margin-bottom:6px">Notizen</h3><p style="white-space:pre-wrap">${esc(r.notes)}</p></div>` : ''}
 
     <button class="btn ghost block" data-act="gekocht">🍽️ Gekocht – Zutaten aus dem Vorrat nehmen</button>
+    <button class="btn beige block" data-act="pdf" style="margin-top:10px">🖨️ Drucken / PDF</button>
   `;
 }
 
@@ -71,6 +73,7 @@ const aktionen = {
     personenJe.set(id, Math.max(1, Math.min(30, jetzt + +el.dataset.d)));
     zeichnen();
   },
+  pdf: () => { const r = state.recipes.find((x) => x.id === location.hash.split('/')[2]); if (r) rezeptPdf([r], r.title); },
   bearbeiten: () => { const id = location.hash.split('/')[2]; entwurfLeeren(); location.hash = `#/rezept-bearbeiten/${id}`; },
   einplanen: () => {
     const id = location.hash.split('/')[2];
@@ -86,8 +89,10 @@ const aktionen = {
     const mem = state.settings.foodMemory;
     const items = skalieren(r.ingredients || [], r.servings || 4, pers)
       .map((z) => ({ ...z, ...nachschlagen(z.name, mem), name: z.name }))
-      .filter((z) => !da.has(z.key) && !istBasis(z.key));
-    if (!items.length) { toast('Alles da 🙂'); return; }
+      .filter((z) => !da.has(z.key) && !istBasis(z.key))
+      // schon durch den Wochenplan für dieses Gericht auf der Liste → nicht doppelt rechnen
+      .filter((z) => !state.shopping.some((x) => !x.checked && x.key === z.key && (x.quellen || []).some((q) => q.titel === r.title)));
+    if (!items.length) { toast('Steht schon auf der Liste 🙂'); return; }
     einkaufHinzufuegen(items);
   },
   gekocht: () => {

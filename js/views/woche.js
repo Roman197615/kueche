@@ -8,6 +8,7 @@ import {
   sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, emojiFuer,
 } from '../ui.js';
 import { rezeptPasst } from './rezepte.js';
+import { planAbgleichen, planPersonen } from '../planaktion.js';
 
 function eintraegeAm(datum, mahl) {
   return state.plan.filter((p) => p.date === datum && p.meal === mahl).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -112,10 +113,12 @@ function waehlen(datum, mahl, ersetzt = null) {
 function eintragen(daten) {
   if (wahl.ersetzt) {
     aendern('plan', wahl.ersetzt, { ...daten, persons: wahl.persons });
-    toast('Geändert');
+    planAbgleichen(wahl.ersetzt);
+    toast('Geändert – Einkaufsliste angepasst');
   } else {
-    speichern('plan', { date: wahl.datum, meal: wahl.mahl, persons: wahl.persons, ...daten });
-    toast(`${daten.title} eingeplant`);
+    const id = speichern('plan', { date: wahl.datum, meal: wahl.mahl, persons: wahl.persons, ...daten });
+    const { anzahl } = planAbgleichen(id);
+    toast(`${daten.title} eingeplant${anzahl ? ` · ${anzahl} Zutaten auf der Liste` : ''}`);
   }
   sheetZu();
 }
@@ -154,7 +157,9 @@ function eintragOeffnen(id) {
     'e-pers': (el) => {
       const x = state.plan.find((p) => p.id === id);
       const n = Math.max(1, Math.min(30, x.persons + +el.dataset.d));
+      const von = x.persons;
       aendern('plan', id, { persons: n });
+      planPersonen(id, von, n);
       document.getElementById('e-pers').textContent = n;
     },
     'e-rezept': () => { sheetZu(); location.hash = `#/rezept/${e.recipeId}`; },
@@ -163,8 +168,9 @@ function eintragOeffnen(id) {
     'e-loeschen': () => {
       const kopie = { ...state.plan.find((p) => p.id === id) };
       loeschen('plan', id);
+      const liste = planAbgleichen(id);
       sheetZu();
-      toast(`${kopie.title} entfernt`, () => speichern('plan', kopie));
+      toast(`${kopie.title} entfernt`, () => { speichern('plan', kopie); liste.zurueck(); });
     },
   });
 }
@@ -202,7 +208,7 @@ export function einplanenOeffnen(opt) {
       const d = vonIso(datum);
       const m = MAHLZEITEN.find((x) => x.id === mahl);
       if (opt.verschiebe) aendern('plan', opt.verschiebe, { date: datum, meal: mahl });
-      else speichern('plan', { date: datum, meal: mahl, title: opt.title, recipeId: opt.recipeId || null, persons: pers });
+      else planAbgleichen(speichern('plan', { date: datum, meal: mahl, title: opt.title, recipeId: opt.recipeId || null, persons: pers }));
       sheetZu();
       toast(`${opt.title} → ${TAGKURZ[d.getDay()]} ${m.name}`);
     },

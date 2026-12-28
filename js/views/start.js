@@ -1,7 +1,8 @@
 // Startseite: persönliche Übersicht
 import { state } from '../store.js';
-import { MAHLZEITEN, mengeText } from '../parser.js';
+import { MAHLZEITEN } from '../parser.js';
 import { vorschlaege, baldAblaufend } from '../suggest.js';
+import { anzeigeMenge } from '../shopping.js';
 import { esc, heute, iso, wochenStart, wocheTage, TAGKURZ, datumLang, ablaufText, fotoHtml, emojiFuer, ansicht, zeichnen } from '../ui.js';
 import { neuVomAnderen, gesehenSetzen } from '../neues.js';
 import { LAGERORTE } from '../data/lebensmittel.js';
@@ -93,7 +94,7 @@ function render() {
 
     <div class="card">
       <div class="card-title"><h2>🧺 Einkaufsliste</h2><a href="#/einkauf">${offen.length ? `${offen.length} offen ›` : 'Öffnen ›'}</a></div>
-      ${offen.length ? `<ul class="list">${offen.slice(0, 5).map((x) => `<li class="row" style="min-height:44px"><span class="grow">${esc(x.name)}</span><span class="qty">${esc(mengeText(x.qty, x.unit))}</span></li>`).join('')}</ul>
+      ${offen.length ? `<ul class="list">${offen.slice(0, 5).map((x) => `<li class="row" style="min-height:44px"><span class="grow">${esc(x.name)}</span><span class="qty">${esc(anzeigeMenge(x))}</span></li>`).join('')}</ul>
         ${offen.length > 5 ? `<p class="small muted" style="margin-top:6px">… und ${offen.length - 5} mehr</p>` : ''}` : '<p class="muted">Nichts zu kaufen 🎉</p>'}
     </div>
 

@@ -26,11 +26,11 @@ async function gemini(prompt, opt = {}) {
   }
 }
 
-async function geminiEinmal(prompt, { json = true, key, model } = {}) {
+async function geminiEinmal(prompt, { json = true, key, model, anhaenge = [], tools = null, mitQuelle = false } = {}) {
   const k = key || state.settings.geminiKey;
   const m = model || state.settings.geminiModel || 'gemini-flash-latest';
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
+  const timer = setTimeout(() => ctrl.abort(), anhaenge.length || tools ? 90000 : 45000);
   try {
     let res;
     try {
@@ -39,13 +39,14 @@ async function geminiEinmal(prompt, { json = true, key, model } = {}) {
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          contents: [{ role: 'user', parts: [{ text: prompt }, ...anhaenge] }],
           generationConfig: { temperature: 0.2, ...(json ? { responseMimeType: 'application/json' } : {}) },
+          ...(tools ? { tools } : {}),
         }),
       });
     } catch (e) {
       // „Fetch is aborted“ & Co. in verständliche Worte fassen
-      if (e.name === 'AbortError') throw new Error(`Die KI hat in 45 Sekunden nicht geantwortet (Modell „${m}“). Google ist gerade wohl überlastet – später nochmal versuchen oder ein anderes Modell eintragen.`);
+      if (e.name === 'AbortError') throw new Error(`Die KI hat nicht rechtzeitig geantwortet (Modell „${m}“). Google ist gerade wohl überlastet – später nochmal versuchen oder ein anderes Modell eintragen.`);
       throw new Error('Keine Verbindung zur KI – ist das Internet an? (Manche Werbeblocker oder VPNs sperren Google-Dienste.)');
     }
     if (!res.ok) {
@@ -62,6 +63,7 @@ async function geminiEinmal(prompt, { json = true, key, model } = {}) {
     }
     const data = await res.json();
     const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+    if (mitQuelle) return { text, data };
     if (!json) return text;
     const roh = text.replace(/^```(?:json)?\s*|\s*```$/g, '');
     return JSON.parse(roh);
@@ -177,4 +179,36 @@ Für ${standardPersonen} Personen. Österreichische Begriffe verwenden. Gib NUR 
 {"rezepte": [{"titel": "", "portionen": ${standardPersonen}, "zutaten": [{"menge": Zahl oder null, "einheit": "eine aus: ${UNITS} oder leer", "name": ""}], "schritte": ["kurz und klar"], "tags": ["aus: ${TAGLISTE}"], "mahlzeiten": ["fruehstueck|jause|mittag|abend"]}]}`;
   const r = await gemini(prompt);
   return (r.rezepte || []).map((x) => rezeptUmwandeln(x, standardPersonen));
+}
+
+// ---------- Rezept aus Foto oder Link ----------
+const REZEPT_FORMAT = `{"rezept": {"titel": "", "portionen": Zahl, "zutaten": [{"menge": Zahl oder null, "einheit": "eine aus: ${UNITS} oder leer", "name": ""}], "schritte": ["ein Schritt je Eintrag"], "tags": ["aus: ${TAGLISTE}"], "mahlzeiten": ["fruehstueck|jause|mittag|abend"], "notizen": "Tipps aus der Vorlage, sonst leer"}}`;
+const REZEPT_REGELN = 'Übernimm Zutaten, Mengen und Zubereitung genau wie in der Vorlage, auf Deutsch. Nichts erfinden oder ergänzen. Was du nicht sicher lesen kannst, markiere mit (?). Steht dort kein Rezept, antworte mit {"rezept": null}.';
+
+function fertigesRezept(x, standardPersonen) {
+  if (!x || (!x.titel && !(x.zutaten || []).length)) return null;
+  return { ...rezeptUmwandeln(x, standardPersonen), notes: String(x.notizen || '') };
+}
+
+/** Fotos (auch Handschrift) als data:-URLs → Rezept */
+export async function rezeptAusFotos(bilder, { standardPersonen = 4 } = {}) {
+  const anhaenge = bilder.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] } }));
+  const r = await gemini(`Auf den Fotos ist ein Kochrezept (gedruckt oder handschriftlich, eventuell auf mehrere Fotos verteilt). ${REZEPT_REGELN}
+Gib NUR JSON zurück: ${REZEPT_FORMAT}`, { anhaenge });
+  return fertigesRezept(r.rezept, standardPersonen);
+}
+
+/** Rezept-Link → Rezept. Google ruft die Seite ab (die App selbst darf das im Browser nicht). */
+export async function rezeptAusLink(link, { standardPersonen = 4 } = {}) {
+  const { text, data } = await gemini(`Rufe diese Seite auf und lies das Kochrezept dort: ${link}
+${REZEPT_REGELN} Verwende ausschließlich den Inhalt der Seite; kannst du sie nicht lesen, antworte mit {"rezept": null}.
+Gib NUR JSON zurück: ${REZEPT_FORMAT}`, { json: false, tools: [{ url_context: {} }], mitQuelle: true });
+  const c = data.candidates?.[0] || {};
+  const meta = (c.urlContextMetadata || c.url_context_metadata || {});
+  const abrufe = meta.urlMetadata || meta.url_metadata || [];
+  // Ohne erfolgreichen Abruf würde die KI nur raten
+  if (!abrufe.some((a) => String(a.urlRetrievalStatus || a.url_retrieval_status || '').includes('SUCCESS'))) return null;
+  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  if (!json) return null;
+  return fertigesRezept(JSON.parse(json).rezept, standardPersonen);
 }

@@ -7,6 +7,8 @@ import { entwurfLeeren, entwurfSetzen } from './rezept-form.js';
 import { spracheOeffnen } from './eingabe.js';
 import { kiBereit, kiIdeen } from '../ai.js';
 import { BEISPIELREZEPTE } from '../data/beispielrezepte.js';
+import { fotoImportOeffnen, linkImportOeffnen } from './import.js';
+import { rezeptbuchOeffnen } from './rezeptbuch.js';
 
 export function rezeptPasst(r, filter, suche) {
   for (const f of filter) {
@@ -62,6 +64,11 @@ function render() {
       <button class="btn soft small" data-act="neu">✎ Eintippen</button>
       ${kiBereit() ? '<button class="btn soft small" data-act="ideen">✨ Ideen</button>' : ''}
     </div>
+    <div class="btn-row" style="margin-bottom:14px">
+      <button class="btn soft small" data-act="aus-foto">📷 Aus Foto</button>
+      <button class="btn soft small" data-act="aus-link">🔗 Aus Link</button>
+      ${state.recipes.length ? '<button class="btn soft small" data-act="rezeptbuch">📕 Buch/PDF</button>' : ''}
+    </div>
     <div id="rliste">${liste()}</div>`;
 }
 
@@ -113,6 +120,9 @@ const aktionen = {
   diktieren: () => spracheOeffnen('rezept'),
   beispiele: () => beispieleLaden(),
   ideen: () => ideenOeffnen(),
+  'aus-foto': () => fotoImportOeffnen(),
+  'aus-link': () => linkImportOeffnen(),
+  rezeptbuch: () => rezeptbuchOeffnen(),
 };
 
 export default { render, aktionen };

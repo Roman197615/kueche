@@ -8,7 +8,7 @@ export function istBasis(key) { return BASIS.has(key); }
 // Einheiten, die man nur ganz kauft (aufrunden) bzw. die man nicht „kauft“ (Löffel, Prise …)
 const GANZ = new Set(['', 'Stk', 'Becher', 'Packung', 'Dose', 'Glas', 'Flasche', 'Bund', 'Kopf', 'Netz', 'Tube', 'Zehe']);
 const LOEFFEL = new Set(['EL', 'TL', 'Prise', 'Msp', 'Schuss', 'Handvoll', 'Tasse', 'Scheibe']);
-function kaufMenge(e) {
+export function kaufMenge(e) {
   if (e.qty == null) return e;
   if (GANZ.has(e.unit)) return { ...e, qty: Math.max(1, Math.ceil(e.qty - 0.05)) };
   if (LOEFFEL.has(e.unit)) return { ...e, qty: null, unit: '', hinweis: [e.hinweis, `${mengeText(e.qty, e.unit)} fürs Rezept`].filter(Boolean).join(' · ') };
@@ -81,6 +81,9 @@ export function listeErzeugen(eintraege, rezepte, pantry, memory = {}) {
   }
   return { liste: liste.map(kaufMenge), zuHause };
 }
+
+/** Mengenangabe eines Artikels, auch bei gemischten Einheiten („250 g + 1 Packung“) */
+export function anzeigeMenge(it) { return it.mengen || mengeText(it.qty, it.unit); }
 
 /** Eintrag zu bestehender Liste hinzufügen (gleiches Lebensmittel → Menge addieren) */
 export function zusammenfuehren(vorhandene, neu) {

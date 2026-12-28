@@ -81,6 +81,13 @@ Klappt der Mikrofon-Knopf am iPhone nicht, einfach ins Textfeld tippen und das *
 
 Die App lernt mit: Ordnet ihr etwas einem anderen Lagerort oder Supermarkt-Bereich zu, merkt sie sich das.
 
+## Rezepte übernehmen und drucken
+
+- **Rezepte → 📷 Aus Foto**: gedruckte oder handgeschriebene Rezepte (braucht die KI).
+- **Rezepte → 🔗 Aus Link**: Rezept von einer Webseite (braucht die KI; klappt nicht bei jeder Seite).
+- **Rezepte → 📕 Buch/PDF** bzw. im Rezept **🖨️ Drucken / PDF**.
+- Gerichte im Wochenplan stehen automatisch auf der Einkaufsliste; beim Ändern oder Löschen verschwinden ihre Mengen wieder.
+
 ## Ablauf im Alltag
 
 1. Rezepte einmal einsprechen (oder Beispielrezepte laden).
