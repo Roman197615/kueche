@@ -1,6 +1,6 @@
 // Wochenplan: 7 Tage × Frühstück / Jause / Mittag / Abend
 import { state, speichern, aendern, loeschen } from '../store.js';
-import { MAHLZEITEN, TAGS } from '../parser.js';
+import { MAHLZEITEN, TAGS, tagsVon } from '../parser.js';
 import { norm } from '../data/lebensmittel.js';
 import { vorschlaege } from '../suggest.js';
 import {
@@ -90,7 +90,7 @@ function wahlListe() {
     <div class="row" data-act="w-rezept" data-id="${esc(r.id)}" style="cursor:pointer">
       <span style="font-size:26px">${emojiFuer(r)}</span>
       <div class="grow"><div class="title">${esc(r.title)}</div>
-        <div class="meta">${v ? `${v.da.length} von ${v.da.length + v.fehlt.length} Zutaten da${v.bald.length ? ' · ⏰ verbraucht ' + esc(v.bald.slice(0, 2).join(', ')) : ''}` : (r.tags || []).slice(0, 3).map((t) => TAGS.find((x) => x.id === t)?.name).filter(Boolean).join(' · ')}</div>
+        <div class="meta">${v ? `${v.da.length} von ${v.da.length + v.fehlt.length} Zutaten da${v.bald.length ? ' · ⏰ verbraucht ' + esc(v.bald.slice(0, 2).join(', ')) : ''}` : tagsVon(r).slice(0, 3).map((t) => t.name).join(' · ')}</div>
       </div></div>`).join('');
   return html;
 }

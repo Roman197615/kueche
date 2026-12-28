@@ -502,7 +502,24 @@ function fuellPlan(s) {
 
 // ---------- Rezepte ----------
 
+// Kategorie (Art des Gerichts). Gespeichert wie die Eigenschaften in r.tags.
+export const ARTEN = [
+  { id: 'suppe', name: 'Suppe', icon: '🥣', titel: /suppe/i },
+  { id: 'salat', name: 'Salat', icon: '🥗', titel: /salat/i },
+  { id: 'dessert', name: 'Dessert', icon: '🍮', titel: /dessert|tiramisu|panna cotta|mousse au|pudding|sorbet|crème brûlée/i },
+  { id: 'kuchen', name: 'Kuchen', icon: '🍰', titel: /(?<!pfann|eier|erdäpfel|kartoffel|palat|leb|reibe)kuchen|guglhupf/i },
+  { id: 'torte', name: 'Torte', icon: '🎂', titel: /torte(?!l)/i },
+];
+
+/** Eigenschaften eines Rezepts samt Kategorie. Ohne gewählte Kategorie zählt der Name (die gespeicherten Daten bleiben unverändert). */
+export function tagsVon(r) {
+  const ids = new Set(r.tags || []);
+  if (!ARTEN.some((a) => ids.has(a.id))) ARTEN.forEach((a) => { if (a.titel.test(r.title || '')) ids.add(a.id); });
+  return TAGS.filter((t) => ids.has(t.id));
+}
+
 export const TAGS = [
+  ...ARTEN,
   { id: 'vegetarisch', name: 'Vegetarisch', icon: '🥦' },
   { id: 'fleisch', name: 'Fleisch', icon: '🍗' },
   { id: 'fisch', name: 'Fisch', icon: '🐟' },

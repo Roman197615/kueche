@@ -1,6 +1,6 @@
 // Rezept-Ansicht: Personen umrechnen, vorhanden/fehlt, einplanen, fehlende einkaufen
 import { state } from '../store.js';
-import { TAGS, MAHLZEITEN, mengeText, nachschlagen } from '../parser.js';
+import { MAHLZEITEN, tagsVon, mengeText, nachschlagen } from '../parser.js';
 import { skalieren } from '../shopping.js';
 import { istBasis } from '../suggest.js';
 import { esc, fotoHtml, emojiFuer, zeichnen, toast, rezeptArt, mengeFuer, mengeKurz } from '../ui.js';
@@ -26,7 +26,7 @@ function render(id) {
   const da = vorratKeys();
   const mem = state.settings.foodMemory;
   const fehlt = zut.filter((z) => { const k = nachschlagen(z.name, mem).key; return !da.has(k) && !istBasis(k); });
-  const tags = (r.tags || []).map((t) => TAGS.find((x) => x.id === t)).filter(Boolean);
+  const tags = tagsVon(r);
   const mahl = (r.meals || []).map((m) => MAHLZEITEN.find((x) => x.id === m)).filter(Boolean);
   return `
     <a class="back" href="#/rezepte">‹ Rezepte</a>

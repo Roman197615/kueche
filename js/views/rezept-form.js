@@ -1,6 +1,6 @@
 // Rezept anlegen / bearbeiten (auch Prüf-Bildschirm nach einem Rezept-Diktat)
 import { state, speichern, loeschen, fotoSpeichern, fotoLoeschen } from '../store.js';
-import { EINHEITEN, TAGS, MAHLZEITEN, tagsVorschlagen, lebensmittelErkennen, gross } from '../parser.js';
+import { EINHEITEN, TAGS, ARTEN, MAHLZEITEN, tagsVon, tagsVorschlagen, lebensmittelErkennen, gross } from '../parser.js';
 import { esc, toast, fragen, fotoHtml, fotosLaden, bildVerkleinern, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, rezeptArt } from '../ui.js';
 import { spracheMoeglich, zuhoeren, stoppen } from '../voice.js';
 
@@ -23,7 +23,7 @@ function leererEntwurf(r = {}) {
     id: r.id || null,
     title: r.title || '',
     servings: r.servings || state.settings.persons || 4,
-    tags: [...(r.tags || [])],
+    tags: tagsVon(r).map((t) => t.id),
     meals: [...(r.meals || [])],
     ingredients: (r.ingredients || []).map((z) => ({ ...z })),
     steps: [...(r.steps || [])],
@@ -86,8 +86,10 @@ function render(id) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>Eigenschaften</h3><button class="link-btn" data-act="tags-auto">✨ vorschlagen</button></div>
-      <div class="chips wrap">${TAGS.map((t) => `<button class="chip ${e.tags.includes(t.id) ? 'on' : ''}" data-act="tag" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}</div>
+      <h3 style="margin-bottom:8px">Kategorie</h3>
+      <div class="chips wrap">${ARTEN.map((a) => `<button class="chip ${e.tags.includes(a.id) ? 'on' : ''}" data-act="tag" data-id="${a.id}">${a.icon} ${a.name}</button>`).join('')}</div>
+      <div class="card-title" style="margin-top:10px"><h3>Eigenschaften</h3><button class="link-btn" data-act="tags-auto">✨ vorschlagen</button></div>
+      <div class="chips wrap">${TAGS.filter((t) => !ARTEN.includes(t)).map((t) => `<button class="chip ${e.tags.includes(t.id) ? 'on' : ''}" data-act="tag" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}</div>
       <div class="section-label" style="margin-top:10px">Passt zu</div>
       <div class="chips wrap">${MAHLZEITEN.map((m) => `<button class="chip ${e.meals.includes(m.id) ? 'on' : ''}" data-act="mahl" data-id="${m.id}">${m.icon} ${m.name}</button>`).join('')}</div>
     </div>
@@ -157,7 +159,7 @@ const aktionen = {
   'tags-auto': () => {
     einlesen();
     const vorschlag = tagsVorschlagen(entwurf.ingredients.filter((z) => z.name), entwurf.steps.join('. '), state.settings.foodMemory);
-    entwurf.tags = [...new Set([...entwurf.tags.filter((t) => ['kinder', 'gesund'].includes(t)), ...vorschlag])];
+    entwurf.tags = [...new Set([...entwurf.tags.filter((t) => ['kinder', 'gesund'].includes(t) || ARTEN.some((a) => a.id === t)), ...vorschlag])];
     neu();
   },
   'z-neu': () => { einlesen(); entwurf.ingredients.push({ qty: null, unit: '', name: '' }); neu(); const f = document.querySelectorAll('[data-f="name"]'); f[f.length - 1]?.focus(); },
@@ -206,7 +208,8 @@ const aktionen = {
     if (!e.title.trim()) { toast('Bitte gib dem Rezept einen Namen.'); document.querySelector('[data-input="titel"]')?.focus(); return; }
     const zutaten = e.ingredients.filter((z) => z.name && z.name.trim()).map((z) => ({ qty: z.qty, unit: z.unit || '', name: gross(z.name.trim()) }));
     const schritte = e.steps.map((s) => s.trim()).filter(Boolean);
-    const tags = e.tags.length ? e.tags : tagsVorschlagen(zutaten, schritte.join('. '), state.settings.foodMemory);
+    // nur eine Kategorie gewählt: Eigenschaften trotzdem vorschlagen
+    const tags = e.tags.some((t) => !ARTEN.some((a) => a.id === t)) ? e.tags : [...e.tags, ...tagsVorschlagen(zutaten, schritte.join('. '), state.settings.foodMemory)];
     const alt = e.id ? state.recipes.find((r) => r.id === e.id) : null;
     const id = speichern('recipes', {
       ...(alt || {}), id: e.id || undefined, title: e.title.trim(), servings: e.servings, tags, meals: e.meals,

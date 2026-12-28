@@ -88,6 +88,7 @@ Die App lernt mit: Ordnet ihr etwas einem anderen Lagerort oder Supermarkt-Berei
 - **Rezepte → 📕 Buch/PDF** bzw. im Rezept **🖨️ Drucken / PDF**.
 - **Original aufheben**: im Rezept unter ✎ „Original-Rezept“ beliebig viele Bilder dazulegen; sie erscheinen im Rezept und im PDF.
 - **Instagram/TikTok**: Screenshot machen und „Aus Foto“ verwenden.
+- **Kategorien**: Suppe, Salat, Dessert, Kuchen, Torte – beim Rezept wählbar und oben als Filter. Ohne Auswahl zählt der Name (z. B. „Etienne-Torte“).
 - **Torten & Kuchen**: „Ergibt Stück“ – dann wird nicht nach Personen umgerechnet.
 - Gerichte im Wochenplan stehen automatisch auf der Einkaufsliste; beim Ändern oder Löschen verschwinden ihre Mengen wieder.
 

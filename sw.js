@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern.
 // Bei jeder neuen Version die Nummer erhöhen.
-const CACHE = 'unsere-kueche-v3';
+const CACHE = 'unsere-kueche-v4';
 const DATEIEN = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/config.js', 'js/store.js', 'js/parser.js', 'js/ui.js', 'js/voice.js', 'js/ai.js', 'js/shopping.js', 'js/suggest.js',

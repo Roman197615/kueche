@@ -1,6 +1,6 @@
 // Rezeptsammlung: Suche, Filter, Karten
 import { state, stapel } from '../store.js';
-import { TAGS, MAHLZEITEN } from '../parser.js';
+import { TAGS, ARTEN, MAHLZEITEN, tagsVon } from '../parser.js';
 import { norm } from '../data/lebensmittel.js';
 import { esc, ansicht, fotoHtml, fotosLaden, emojiFuer, toast, zeichnen, sheetOeffnen, sheetZu, sheetKopf, sheetInhalt } from '../ui.js';
 import { entwurfLeeren, entwurfSetzen } from './rezept-form.js';
@@ -11,9 +11,14 @@ import { fotoImportOeffnen, linkImportOeffnen } from './import.js';
 import { rezeptbuchOeffnen } from './rezeptbuch.js';
 
 export function rezeptPasst(r, filter, suche) {
+  const ids = tagsVon(r).map((t) => t.id);
+  // Kategorien untereinander: eine davon reicht (Kuchen oder Torte)
+  const arten = ARTEN.filter((a) => filter.has(a.id));
+  if (arten.length && !arten.some((a) => ids.includes(a.id))) return false;
   for (const f of filter) {
+    if (ARTEN.some((a) => a.id === f)) continue;
     if (MAHLZEITEN.some((m) => m.id === f)) { if (!(r.meals || []).includes(f)) return false; }
-    else if (!(r.tags || []).includes(f)) return false;
+    else if (!ids.includes(f)) return false;
   }
   if (suche) {
     const q = norm(suche);
@@ -24,7 +29,7 @@ export function rezeptPasst(r, filter, suche) {
 }
 
 function karte(r) {
-  const tags = (r.tags || []).slice(0, 2).map((t) => TAGS.find((x) => x.id === t)).filter(Boolean);
+  const tags = tagsVon(r).slice(0, 2);
   return `<a class="rcard" href="#/rezept/${esc(r.id)}">
     <div class="ph">${fotoHtml(r.photoId, emojiFuer(r))}</div>
     <div class="body"><div class="name">${esc(r.title)}</div>
@@ -55,8 +60,9 @@ function render() {
       <div class="head-actions"><button class="icon-btn salbei" data-act="neu" aria-label="Neues Rezept">＋</button></div>
     </div>
     <div class="search"><input class="input" type="search" placeholder="Suchen – Name oder Zutat" value="${esc(ansicht.suche)}" data-input="suche"></div>
+    <div class="chips">${ARTEN.map((a) => `<button class="chip ${f.has(a.id) ? 'on' : ''}" data-act="filter" data-id="${a.id}">${a.icon} ${a.name}</button>`).join('')}</div>
     <div class="chips">
-      ${TAGS.map((t) => `<button class="chip ${f.has(t.id) ? 'on' : ''}" data-act="filter" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}
+      ${TAGS.filter((t) => !ARTEN.includes(t)).map((t) => `<button class="chip ${f.has(t.id) ? 'on' : ''}" data-act="filter" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}
       ${MAHLZEITEN.map((m) => `<button class="chip ${f.has(m.id) ? 'on' : ''}" data-act="filter" data-id="${m.id}">${m.icon} ${m.name}</button>`).join('')}
     </div>
     <div class="btn-row" style="margin-bottom:14px">
