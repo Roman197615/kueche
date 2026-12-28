@@ -5,10 +5,13 @@ import { norm } from '../data/lebensmittel.js';
 import { vorschlaege } from '../suggest.js';
 import {
   esc, ansicht, zeichnen, toast, heute, iso, wochenStart, wocheTage, TAGNAMEN, TAGKURZ, datumKurz, vonIso,
-  sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, emojiFuer,
+  sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, emojiFuer, rezeptArt, mengeKurz,
 } from '../ui.js';
 import { rezeptPasst } from './rezepte.js';
 import { planAbgleichen, planPersonen } from '../planaktion.js';
+
+const rezeptVon = (id) => state.recipes.find((r) => r.id === id);
+const einheitWort = (r) => (rezeptArt(r) === 'stueck' ? 'Stück' : 'Personen');
 
 function eintraegeAm(datum, mahl) {
   return state.plan.filter((p) => p.date === datum && p.meal === mahl).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -37,7 +40,7 @@ function render() {
           const es = eintraegeAm(di, m.id);
           return `<div class="slot"><span class="mlabel">${m.icon} ${m.name.replace('essen', '')}</span>
             <div style="flex:1;min-width:0">
-              ${es.map((e) => `<div class="dish" data-act="eintrag" data-id="${esc(e.id)}">${esc(e.title)}<span class="pers">${e.persons} P.${e.recipeId ? '' : ' · ✎'}</span></div>`).join('')}
+              ${es.map((e) => `<div class="dish" data-act="eintrag" data-id="${esc(e.id)}">${esc(e.title)}<span class="pers">${mengeKurz(rezeptVon(e.recipeId), e.persons)}${e.recipeId ? '' : ' · ✎'}</span></div>`).join('')}
               ${es.length ? '' : `<div class="dish add" data-act="leer" data-datum="${di}" data-mahl="${m.id}">＋ eintragen</div>`}
             </div>
             ${es.length ? `<button class="icon-btn" style="width:38px;height:38px;font-size:16px" data-act="leer" data-datum="${di}" data-mahl="${m.id}" aria-label="Noch ein Gericht">＋</button>` : ''}
@@ -111,12 +114,15 @@ function waehlen(datum, mahl, ersetzt = null) {
 }
 
 function eintragen(daten) {
+  // Torten & Co.: so viele Stück wie im Rezept, nicht nach Personen hochrechnen
+  const r = rezeptVon(daten.recipeId);
+  const persons = r && rezeptArt(r) === 'stueck' ? r.servings || 1 : wahl.persons;
   if (wahl.ersetzt) {
-    aendern('plan', wahl.ersetzt, { ...daten, persons: wahl.persons });
+    aendern('plan', wahl.ersetzt, { ...daten, persons });
     planAbgleichen(wahl.ersetzt);
     toast('Geändert – Einkaufsliste angepasst');
   } else {
-    const id = speichern('plan', { date: wahl.datum, meal: wahl.mahl, persons: wahl.persons, ...daten });
+    const id = speichern('plan', { date: wahl.datum, meal: wahl.mahl, persons, ...daten });
     const { anzahl } = planAbgleichen(id);
     toast(`${daten.title} eingeplant${anzahl ? ` · ${anzahl} Zutaten auf der Liste` : ''}`);
   }
@@ -146,7 +152,7 @@ function eintragOeffnen(id) {
   const m = MAHLZEITEN.find((x) => x.id === e.meal);
   sheetOeffnen(`${sheetKopf(esc(e.title))}
     <p class="muted" style="margin:-8px 0 14px">${m.icon} ${m.name} · ${TAGNAMEN[d.getDay()]}, ${datumKurz(d)}</p>
-    <div class="kv" style="align-items:center;margin-bottom:12px"><b>Personen</b>
+    <div class="kv" style="align-items:center;margin-bottom:12px"><b>${einheitWort(rezeptVon(e.recipeId))}</b>
       <span class="stepper"><button data-act="e-pers" data-d="-1">−</button><span class="val" id="e-pers">${e.persons}</span><button data-act="e-pers" data-d="1">＋</button></span></div>
     <div class="stack">
       ${e.recipeId && state.recipes.some((r) => r.id === e.recipeId) ? '<button class="btn block" data-act="e-rezept">📖 Rezept öffnen</button>' : ''}
@@ -190,7 +196,7 @@ export function einplanenOeffnen(opt) {
       <div class="week-nav"><button class="icon-btn" data-act="p-w" data-d="-1">‹</button>
         <div class="label small">${datumKurz(tage[0])} – ${datumKurz(tage[6])}</div>
         <button class="icon-btn" data-act="p-w" data-d="1">›</button></div>
-      ${!opt.verschiebe ? `<div class="kv" style="align-items:center;margin-bottom:8px"><b>Personen</b><span class="stepper"><button data-act="p-pers" data-d="-1">−</button><span class="val">${pers}</span><button data-act="p-pers" data-d="1">＋</button></span></div>` : ''}
+      ${!opt.verschiebe ? `<div class="kv" style="align-items:center;margin-bottom:8px"><b>${einheitWort(rezeptVon(opt.recipeId))}</b><span class="stepper"><button data-act="p-pers" data-d="-1">−</button><span class="val">${pers}</span><button data-act="p-pers" data-d="1">＋</button></span></div>` : ''}
       <div style="display:grid;grid-template-columns:62px repeat(4,1fr);gap:5px;align-items:center;font-size:13px">
         <span></span>${MAHLZEITEN.map((m) => `<span style="text-align:center">${m.icon}<br>${m.name.replace('essen', '').replace('Frühstück', 'Früh&shy;stück')}</span>`).join('')}
         ${tage.map((d) => `<b style="${iso(d) === h ? 'color:var(--salbei-dunkel)' : ''}">${TAGKURZ[d.getDay()]} ${d.getDate()}.</b>${MAHLZEITEN.map((m) => {

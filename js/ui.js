@@ -143,6 +143,14 @@ export async function bildVerkleinern(file, max = 1000, grenze = 400000) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Ein Rezept gilt entweder für Personen oder ergibt Stück (Torte, Kuchen …)
+export function rezeptArt(r) {
+  if (r?.art) return r.art;
+  return /torte|(?<!pfann|eier|erdäpfel|palat)kuchen|guglhupf|kekse/i.test(r?.title || '') ? 'stueck' : 'portionen';
+}
+export function mengeFuer(r, n) { return rezeptArt(r) === 'stueck' ? `${n} Stück` : `${n} ${n === 1 ? 'Person' : 'Personen'}`; }
+export function mengeKurz(r, n) { return rezeptArt(r) === 'stueck' ? `${n} Stk.` : `${n} P.`; }
+
 export function emojiFuer(r) {
   const t = (r.title || '').toLowerCase();
   const tags = r.tags || [];

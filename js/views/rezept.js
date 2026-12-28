@@ -3,13 +3,16 @@ import { state } from '../store.js';
 import { TAGS, MAHLZEITEN, mengeText, nachschlagen } from '../parser.js';
 import { skalieren } from '../shopping.js';
 import { istBasis } from '../suggest.js';
-import { esc, fotoHtml, emojiFuer, zeichnen, toast } from '../ui.js';
+import { esc, fotoHtml, emojiFuer, zeichnen, toast, rezeptArt, mengeFuer, mengeKurz } from '../ui.js';
 import { einkaufHinzufuegen, ausVorratNehmen } from './eingabe.js';
 import { einplanenOeffnen } from './woche.js';
 import { entwurfLeeren } from './rezept-form.js';
 import { rezeptPdf } from './rezeptbuch.js';
 
-const personenJe = new Map(); // gewählte Personenanzahl je Rezept (nur Anzeige)
+const personenJe = new Map(); // gewählte Anzahl je Rezept (nur Anzeige)
+
+// Ohne Umschalten zeigt die Ansicht die Mengen genau so, wie sie im Rezept stehen
+const gezeigt = (id, r) => personenJe.get(id) || r?.servings || 4;
 
 function vorratKeys() {
   return new Set(state.pantry.map((p) => p.key || nachschlagen(p.name).key));
@@ -18,7 +21,7 @@ function vorratKeys() {
 function render(id) {
   const r = state.recipes.find((x) => x.id === id);
   if (!r) return `<a class="back" href="#/rezepte">‹ Rezepte</a><div class="card empty"><span class="big">🤷</span>Dieses Rezept gibt es nicht mehr.</div>`;
-  const pers = personenJe.get(id) || state.settings.persons || r.servings || 4;
+  const pers = gezeigt(id, r);
   const zut = skalieren(r.ingredients || [], r.servings || 4, pers);
   const da = vorratKeys();
   const mem = state.settings.foodMemory;
@@ -42,7 +45,7 @@ function render(id) {
 
     <div class="card">
       <div class="card-title"><h2>Zutaten</h2>
-        <span class="stepper"><button data-act="pers" data-d="-1" aria-label="Weniger Personen">−</button><span class="val">${pers} P.</span><button data-act="pers" data-d="1" aria-label="Mehr Personen">＋</button></span>
+        <span class="stepper"><button data-act="pers" data-d="-1" aria-label="Weniger">−</button><span class="val">${mengeKurz(r, pers)}</span><button data-act="pers" data-d="1" aria-label="Mehr">＋</button></span>
       </div>
       ${zut.length ? `<ul class="list">${zut.map((z) => {
         const k = nachschlagen(z.name, mem).key;
@@ -50,7 +53,7 @@ function render(id) {
         return `<li class="row" style="min-height:48px"><span class="${hat ? 'ing-have' : istBasis(k) ? 'muted' : 'ing-miss'}" style="width:20px">${hat ? '✓' : istBasis(k) ? '·' : '○'}</span>
           <span class="grow">${esc(z.name)}</span><span class="qty">${esc(mengeText(z.qty, z.unit))}</span></li>`;
       }).join('')}</ul>
-      <p class="small muted" style="margin-top:8px">✓ zu Hause · ○ fehlt · Mengen für ${pers} ${pers === 1 ? 'Person' : 'Personen'} (Rezept: ${r.servings || 4})</p>` : '<p class="muted">Keine Zutaten eingetragen.</p>'}
+      <p class="small muted" style="margin-top:8px">✓ zu Hause · ○ fehlt · Mengen für ${mengeFuer(r, pers)} (Rezept: ${mengeFuer(r, r.servings || 4)})</p>` : '<p class="muted">Keine Zutaten eingetragen.</p>'}
     </div>
 
     <div class="card">
@@ -59,6 +62,9 @@ function render(id) {
     </div>
 
     ${r.notes ? `<div class="card beige"><h3 style="margin-bottom:6px">Notizen</h3><p style="white-space:pre-wrap">${esc(r.notes)}</p></div>` : ''}
+
+    ${(r.originale || []).length ? `<div class="card"><h2 style="margin-bottom:12px">Original-Rezept</h2>
+      ${r.originale.map((f) => `<div class="original">${fotoHtml(f, '📄')}</div>`).join('')}</div>` : ''}
 
     <button class="btn ghost block" data-act="gekocht">🍽️ Gekocht – Zutaten aus dem Vorrat nehmen</button>
     <button class="btn beige block" data-act="pdf" style="margin-top:10px">🖨️ Drucken / PDF</button>
@@ -69,7 +75,7 @@ const aktionen = {
   pers: (el) => {
     const id = location.hash.split('/')[2];
     const r = state.recipes.find((x) => x.id === id);
-    const jetzt = personenJe.get(id) || state.settings.persons || r?.servings || 4;
+    const jetzt = gezeigt(id, r);
     personenJe.set(id, Math.max(1, Math.min(30, jetzt + +el.dataset.d)));
     zeichnen();
   },
@@ -78,13 +84,13 @@ const aktionen = {
   einplanen: () => {
     const id = location.hash.split('/')[2];
     const r = state.recipes.find((x) => x.id === id);
-    if (r) einplanenOeffnen({ recipeId: r.id, title: r.title, persons: personenJe.get(id) || state.settings.persons });
+    if (r) einplanenOeffnen({ recipeId: r.id, title: r.title, persons: personenJe.get(id) || (rezeptArt(r) === 'stueck' ? r.servings : state.settings.persons) });
   },
   fehlende: () => {
     const id = location.hash.split('/')[2];
     const r = state.recipes.find((x) => x.id === id);
     if (!r) return;
-    const pers = personenJe.get(id) || state.settings.persons || r.servings;
+    const pers = gezeigt(id, r);
     const da = vorratKeys();
     const mem = state.settings.foodMemory;
     const items = skalieren(r.ingredients || [], r.servings || 4, pers)
@@ -99,7 +105,7 @@ const aktionen = {
     const id = location.hash.split('/')[2];
     const r = state.recipes.find((x) => x.id === id);
     if (!r) return;
-    const pers = personenJe.get(id) || state.settings.persons || r.servings;
+    const pers = gezeigt(id, r);
     const mem = state.settings.foodMemory;
     const items = skalieren(r.ingredients || [], r.servings || 4, pers)
       .map((z) => ({ ...z, key: nachschlagen(z.name, mem).key }))

@@ -21,12 +21,14 @@ export async function rezeptPdf(rezepte, titel, buch = false) {
   sheetOeffnen(`${kopf}<div class="loading" style="padding:30px 0"><div class="spinner"></div><p>Ich setze die Seiten …</p></div>`, {}, () => { abgebrochen = true; });
   try {
     const fotos = new Map();
+    const originale = new Map();
+    const laden = (id) => fotoFuerPdf(id).catch(() => null);
     for (const r of rezepte) {
-      if (!r.photoId) continue;
-      const f = await fotoFuerPdf(r.photoId).catch(() => null);
+      const f = r.photoId ? await laden(r.photoId) : null;
       if (f) fotos.set(r.id, f);
+      originale.set(r.id, (await Promise.all((r.originale || []).map(laden))).filter(Boolean));
     }
-    const blob = pdfErzeugen(rezepte, fotos, { buch, titel });
+    const blob = pdfErzeugen(rezepte, fotos, { buch, titel, originale });
     if (abgebrochen) return;
     const name = `${titel.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Rezept'}.pdf`;
     const datei = new File([blob], name, { type: 'application/pdf' });

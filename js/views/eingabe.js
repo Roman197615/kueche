@@ -12,7 +12,7 @@ import { kiBereit, kiVerstehen } from '../ai.js';
 import { spracheMoeglich, zuhoeren, stoppen } from '../voice.js';
 import {
   esc, ansicht, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, toast, wochenStart, wocheTage, TAGKURZ, datumKurz, iso, heute,
-} from '../ui.js';
+ rezeptArt } from '../ui.js';
 import { entwurfSetzen } from './rezept-form.js';
 
 const MIC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>';
@@ -409,11 +409,18 @@ export function ausVorratNehmen(items) {
   toast(`${gefunden} aus dem Vorrat genommen${nicht ? ` · ${nicht} nicht gefunden` : ''}`, gefunden ? () => u.undo() : null);
 }
 
-export function planSpeichern(eintraege) {
+export // Torten & Co. ohne eigene Angabe: Stückzahl aus dem Rezept statt Personen im Haushalt
+function planZahl(p) {
+  const r = state.recipes.find((x) => x.id === p.recipeId);
+  if (r && rezeptArt(r) === 'stueck' && (!p.persons || p.persons === state.settings.persons)) return r.servings || 1;
+  return p.persons || state.settings.persons;
+}
+
+function planSpeichern(eintraege) {
   const u = rueckgaengigMacher();
   const listen = [];
   for (const p of eintraege) {
-    const id = speichern('plan', { date: p.date, meal: p.meal, title: p.title.trim(), recipeId: p.recipeId || null, persons: p.persons || state.settings.persons });
+    const id = speichern('plan', { date: p.date, meal: p.meal, title: p.title.trim(), recipeId: p.recipeId || null, persons: planZahl(p) });
     u.neu('plan', id);
     listen.push(planAbgleichen(id));
   }

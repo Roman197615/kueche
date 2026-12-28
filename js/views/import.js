@@ -1,5 +1,5 @@
 // Rezept aus Foto (auch handschriftlich) oder aus einem Link übernehmen. Danach prüft man es im Formular.
-import { state } from '../store.js';
+import { state, fotoSpeichern } from '../store.js';
 import { esc, toast, bildVerkleinern, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf } from '../ui.js';
 import { kiBereit, rezeptAusFotos, rezeptAusLink } from '../ai.js';
 import { entwurfSetzen } from './rezept-form.js';
@@ -37,7 +37,7 @@ export function fotoImportOeffnen() {
   if (!kiBereit()) return ohneKi('📷 Rezept aus Foto');
   const html = (fehler = '') => `${sheetKopf('📷 Rezept aus Foto')}
     ${fehler ? `<div class="notice">${esc(fehler)}</div>` : ''}
-    <p class="muted" style="margin:-6px 0 14px">Gedruckt oder handgeschrieben. Geht das Rezept über zwei Seiten, wähle beide Fotos aus. Gut beleuchtet und gerade fotografieren.</p>
+    <p class="muted" style="margin:-6px 0 14px">Gedruckt, handgeschrieben oder ein Screenshot (z. B. von Instagram oder TikTok). Geht das Rezept über mehrere Seiten, wähle alle Fotos aus. Sie bleiben als Original beim Rezept.</p>
     <label class="btn block">📷 Fotografieren oder auswählen<input type="file" accept="image/*" multiple data-change="bilder" hidden></label>`;
   lauf++;
   sheetOeffnen(html(), {
@@ -49,7 +49,11 @@ export function fotoImportOeffnen() {
       await uebernehmen(nr, async () => {
         const bilder = [];
         for (const f of dateien) bilder.push(await bildVerkleinern(f, 1600, 1200000));
-        return rezeptAusFotos(bilder, { standardPersonen: state.settings.persons });
+        const r = await rezeptAusFotos(bilder, { standardPersonen: state.settings.persons });
+        if (!r || nr !== lauf) return r;
+        const originale = [];
+        for (const f of dateien) originale.push(await fotoSpeichern(await bildVerkleinern(f, 1600, 700000)));
+        return { ...r, originale };
       }, (t) => sheetInhalt(html(t)), 'Auf dem Foto habe ich kein Rezept erkannt.');
     },
   }, () => { lauf++; });

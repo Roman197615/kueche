@@ -1,5 +1,6 @@
 // Kleiner PDF-Erzeuger für das Rezeptbuch (A4, ohne fremde Bibliothek, funktioniert offline).
 import { mengeText } from './parser.js';
+import { rezeptArt, mengeFuer } from './ui.js';
 
 const B = 595, H = 842, RAND = 56;
 const BRAUN = '0.42 0.33 0.27', SALBEI = '0.37 0.48 0.36';
@@ -47,7 +48,7 @@ const flucht = (s) => s.replace(/[\\()]/g, '\\$&');
 const zeichne = (s, x, y, groesse, fett, farbe) => `BT /F${fett ? 2 : 1} ${groesse} Tf ${farbe} rg ${x.toFixed(1)} ${y.toFixed(1)} Td (${flucht(s)}) Tj ET\n`;
 
 /** Seiten eines Rezepts setzen */
-function rezeptSeiten(r, foto) {
+function rezeptSeiten(r, foto, originale = []) {
   const seiten = [];
   let seite, y;
   const neueSeite = () => { seite = { inhalt: '', foto: null }; seiten.push(seite); y = H - RAND; };
@@ -64,7 +65,7 @@ function rezeptSeiten(r, foto) {
 
   neueSeite();
   absatz(r.title, { groesse: 24, fett: true });
-  absatz(`Für ${r.servings || 4} ${(r.servings || 4) === 1 ? 'Person' : 'Personen'}`, { groesse: 11, farbe: SALBEI });
+  absatz(rezeptArt(r) === 'stueck' ? `Ergibt ${r.servings || 1} Stück` : `Für ${mengeFuer(r, r.servings || 4)}`, { groesse: 11, farbe: SALBEI });
   if (foto) {
     const f = Math.min((B - 2 * RAND) / foto.w, 220 / foto.h);
     const w = foto.w * f, h = foto.h * f;
@@ -93,6 +94,15 @@ function rezeptSeiten(r, foto) {
     titel('Notizen');
     for (const zeile of String(r.notes).split('\n')) absatz(zeile);
   }
+  // Jedes Originalbild bekommt eine eigene Seite, so groß wie möglich
+  for (const o of originale) {
+    neueSeite();
+    absatz(`Original: ${r.title}`, { groesse: 14, fett: true, farbe: SALBEI });
+    const f = Math.min((B - 2 * RAND) / o.w, (y - RAND - 12) / o.h);
+    const w = o.w * f, h = o.h * f;
+    seite.foto = o;
+    seite.inhalt += `q ${w.toFixed(1)} 0 0 ${h.toFixed(1)} ${((B - w) / 2).toFixed(1)} ${(y - 12 - h).toFixed(1)} cm /Bild Do Q\n`;
+  }
   return seiten;
 }
 
@@ -100,8 +110,8 @@ function rezeptSeiten(r, foto) {
  * rezepte: in gewünschter Reihenfolge · fotos: Map rezept.id → { bytes (JPEG), w, h }
  * buch: mit Titelblatt und Inhaltsverzeichnis → Blob
  */
-export function pdfErzeugen(rezepte, fotos = new Map(), { buch = false, titel = 'Unsere Rezepte' } = {}) {
-  const gesetzt = rezepte.map((r) => rezeptSeiten(r, fotos.get(r.id)));
+export function pdfErzeugen(rezepte, fotos = new Map(), { buch = false, titel = 'Unsere Rezepte', originale = new Map() } = {}) {
+  const gesetzt = rezepte.map((r) => rezeptSeiten(r, fotos.get(r.id), originale.get(r.id)));
   const seiten = [];
   if (buch) {
     const mitte = (s, y, g, farbe) => zeichne(s, (B - breite(s, g, true)) / 2, y, g, true, farbe);

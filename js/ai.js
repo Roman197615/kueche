@@ -182,18 +182,18 @@ Für ${standardPersonen} Personen. Österreichische Begriffe verwenden. Gib NUR 
 }
 
 // ---------- Rezept aus Foto oder Link ----------
-const REZEPT_FORMAT = `{"rezept": {"titel": "", "portionen": Zahl, "zutaten": [{"menge": Zahl oder null, "einheit": "eine aus: ${UNITS} oder leer", "name": ""}], "schritte": ["ein Schritt je Eintrag"], "tags": ["aus: ${TAGLISTE}"], "mahlzeiten": ["fruehstueck|jause|mittag|abend"], "notizen": "Tipps aus der Vorlage, sonst leer"}}`;
+const REZEPT_FORMAT = `{"rezept": {"titel": "", "portionen": Zahl, "zutaten": [{"menge": Zahl oder null, "einheit": "eine aus: ${UNITS} oder leer", "name": ""}], "schritte": ["ein Schritt je Eintrag"], "tags": ["aus: ${TAGLISTE}"], "mahlzeiten": ["fruehstueck|jause|mittag|abend"], "notizen": "Tipps aus der Vorlage, sonst leer", "art": "stueck, wenn die Mengen Torten, Kuchen o. Ä. ergeben (dann ist portionen die Stückzahl), sonst portionen"}}`;
 const REZEPT_REGELN = 'Übernimm Zutaten, Mengen und Zubereitung genau wie in der Vorlage, auf Deutsch. Nichts erfinden oder ergänzen. Was du nicht sicher lesen kannst, markiere mit (?). Steht dort kein Rezept, antworte mit {"rezept": null}.';
 
 function fertigesRezept(x, standardPersonen) {
   if (!x || (!x.titel && !(x.zutaten || []).length)) return null;
-  return { ...rezeptUmwandeln(x, standardPersonen), notes: String(x.notizen || '') };
+  return { ...rezeptUmwandeln(x, standardPersonen), notes: String(x.notizen || ''), art: x.art === 'stueck' ? 'stueck' : null };
 }
 
 /** Fotos (auch Handschrift) als data:-URLs → Rezept */
 export async function rezeptAusFotos(bilder, { standardPersonen = 4 } = {}) {
   const anhaenge = bilder.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] } }));
-  const r = await gemini(`Auf den Fotos ist ein Kochrezept (gedruckt oder handschriftlich, eventuell auf mehrere Fotos verteilt). ${REZEPT_REGELN}
+  const r = await gemini(`Auf den Fotos ist ein Kochrezept (gedruckt, handschriftlich oder als Screenshot, eventuell auf mehrere Fotos verteilt). ${REZEPT_REGELN}
 Gib NUR JSON zurück: ${REZEPT_FORMAT}`, { anhaenge });
   return fertigesRezept(r.rezept, standardPersonen);
 }

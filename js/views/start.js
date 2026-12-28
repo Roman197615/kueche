@@ -3,7 +3,7 @@ import { state } from '../store.js';
 import { MAHLZEITEN } from '../parser.js';
 import { vorschlaege, baldAblaufend } from '../suggest.js';
 import { anzeigeMenge } from '../shopping.js';
-import { esc, heute, iso, wochenStart, wocheTage, TAGKURZ, datumLang, ablaufText, fotoHtml, emojiFuer, ansicht, zeichnen } from '../ui.js';
+import { esc, heute, iso, wochenStart, wocheTage, TAGKURZ, datumLang, ablaufText, fotoHtml, emojiFuer, ansicht, zeichnen , mengeKurz } from '../ui.js';
 import { neuVomAnderen, gesehenSetzen } from '../neues.js';
 import { LAGERORTE } from '../data/lebensmittel.js';
 import { kochenOeffnen } from './vorrat.js';
@@ -70,7 +70,7 @@ function render() {
       ${naechste.length ? `<ul class="list">${naechste.map((p) => {
         const m = MAHLZEITEN.find((x) => x.id === p.meal);
         const d = p.date === hIso ? 'Heute' : p.date === iso(new Date(h.getTime() + 86400000)) ? 'Morgen' : TAGKURZ[new Date(p.date + 'T12:00').getDay()];
-        const inner = `<span style="font-size:24px">${m.icon}</span><div class="grow"><div class="title">${esc(p.title)}</div><div class="meta">${d} · ${m.name} · ${p.persons} P.</div></div>${p.recipeId ? '<span class="muted">›</span>' : ''}`;
+        const inner = `<span style="font-size:24px">${m.icon}</span><div class="grow"><div class="title">${esc(p.title)}</div><div class="meta">${d} · ${m.name} · ${mengeKurz(state.recipes.find((r) => r.id === p.recipeId), p.persons)}</div></div>${p.recipeId ? '<span class="muted">›</span>' : ''}`;
         return p.recipeId ? `<li><a class="row" href="#/rezept/${esc(p.recipeId)}" style="text-decoration:none;color:inherit">${inner}</a></li>` : `<li class="row">${inner}</li>`;
       }).join('')}</ul>` : `<p class="muted">Noch nichts geplant. <a href="#/woche">Jetzt planen</a></p>`}
     </div>

@@ -86,6 +86,9 @@ Die App lernt mit: Ordnet ihr etwas einem anderen Lagerort oder Supermarkt-Berei
 - **Rezepte → 📷 Aus Foto**: gedruckte oder handgeschriebene Rezepte (braucht die KI).
 - **Rezepte → 🔗 Aus Link**: Rezept von einer Webseite (braucht die KI; klappt nicht bei jeder Seite).
 - **Rezepte → 📕 Buch/PDF** bzw. im Rezept **🖨️ Drucken / PDF**.
+- **Original aufheben**: im Rezept unter ✎ „Original-Rezept“ beliebig viele Bilder dazulegen; sie erscheinen im Rezept und im PDF.
+- **Instagram/TikTok**: Screenshot machen und „Aus Foto“ verwenden.
+- **Torten & Kuchen**: „Ergibt Stück“ – dann wird nicht nach Personen umgerechnet.
 - Gerichte im Wochenplan stehen automatisch auf der Einkaufsliste; beim Ändern oder Löschen verschwinden ihre Mengen wieder.
 
 ## Ablauf im Alltag

@@ -1,16 +1,20 @@
 // Rezept anlegen / bearbeiten (auch Prüf-Bildschirm nach einem Rezept-Diktat)
 import { state, speichern, loeschen, fotoSpeichern, fotoLoeschen } from '../store.js';
 import { EINHEITEN, TAGS, MAHLZEITEN, tagsVorschlagen, lebensmittelErkennen, gross } from '../parser.js';
-import { esc, toast, fragen, fotoHtml, fotosLaden, bildVerkleinern, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf } from '../ui.js';
+import { esc, toast, fragen, fotoHtml, fotosLaden, bildVerkleinern, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, rezeptArt } from '../ui.js';
 import { spracheMoeglich, zuhoeren, stoppen } from '../voice.js';
 
 let entwurf = null;
 let entwurfFuer = null;
-let altesFoto = null;
+// Fotos erst beim Speichern bzw. Abbrechen wirklich löschen, damit nie ein gespeichertes Bild verloren geht
+let neueFotos = new Set(); // in dieser Bearbeitung dazugekommen
+let wegFotos = new Set(); // in dieser Bearbeitung entfernt
 
 export function entwurfSetzen(r) {
   entwurf = leererEntwurf(r);
   entwurfFuer = 'neu';
+  neueFotos = new Set(entwurf.originale);
+  wegFotos = new Set();
 }
 export function entwurfLeeren() { entwurf = null; entwurfFuer = null; }
 
@@ -25,6 +29,8 @@ function leererEntwurf(r = {}) {
     steps: [...(r.steps || [])],
     notes: r.notes || '',
     photoId: r.photoId || null,
+    originale: [...(r.originale || [])],
+    art: r.art || null,
     createdAt: r.createdAt || null,
   };
 }
@@ -32,7 +38,8 @@ function leererEntwurf(r = {}) {
 function vorbereiten(id) {
   const fuer = id || 'neu';
   if (entwurf && entwurfFuer === fuer) return;
-  altesFoto = null;
+  neueFotos = new Set();
+  wegFotos = new Set();
   if (id) {
     const r = state.recipes.find((x) => x.id === id);
     entwurf = leererEntwurf(r || {});
@@ -56,17 +63,26 @@ function render(id) {
       <div class="photo-pick">
         <div class="ph">${fotoHtml(e.photoId, '📷')}</div>
         <div class="stack" style="flex:1">
-          <label class="btn soft small" style="width:100%">📷 Foto wählen<input type="file" accept="image/*" data-change="foto" hidden></label>
-          ${e.photoId ? '<button class="btn beige small" data-act="foto-weg" style="width:100%">Foto entfernen</button>' : ''}
+          <label class="btn soft small" style="width:100%">📷 Titelbild wählen<input type="file" accept="image/*" data-change="foto" hidden></label>
+          ${e.photoId ? '<button class="btn beige small" data-act="foto-weg" style="width:100%">Titelbild entfernen</button>' : ''}
         </div>
       </div>
     </div>
 
     <div class="card">
+      <h3 style="margin-bottom:4px">Original-Rezept</h3>
+      <p class="small muted" style="margin-bottom:10px">Die handschriftliche Karte, Buchseite oder ein Screenshot. Steht im Rezept und im PDF.</p>
+      ${e.originale.length ? `<div class="originale">${e.originale.map((f, i) => `<div class="o"><div class="ph">${fotoHtml(f, '📄')}</div><button class="mini-del" data-act="o-weg" data-i="${i}" aria-label="Bild entfernen">✕</button></div>`).join('')}</div>` : ''}
+      <label class="btn soft small" style="width:100%">＋ Bilder vom Original<input type="file" accept="image/*" multiple data-change="originale" hidden></label>
+    </div>
+
+    <div class="card">
       <label class="field"><span>Name des Gerichts</span><input class="input" data-input="titel" value="${esc(e.title)}" placeholder="z. B. Omas Erdäpfelgulasch"></label>
-      <div class="kv" style="align-items:center"><b>Portionen</b>
+      <div class="chips wrap">${[['portionen', 'Für Personen'], ['stueck', 'Ergibt Stück (Torte, Kuchen)']].map(([k, n]) => `<button class="chip ${rezeptArt(e) === k ? 'on' : ''}" data-act="art" data-id="${k}">${n}</button>`).join('')}</div>
+      <div class="kv" style="align-items:center"><b>${rezeptArt(e) === 'stueck' ? 'Stück' : 'Personen'}</b>
         <span class="stepper"><button data-act="port" data-d="-1">−</button><span class="val">${e.servings}</span><button data-act="port" data-d="1">＋</button></span>
       </div>
+      <p class="small muted" style="margin-top:8px">So viel ergeben die Zutaten unten. Ändern rechnet die Mengen nicht um.</p>
     </div>
 
     <div class="card">
@@ -77,7 +93,7 @@ function render(id) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>Zutaten <span class="muted small">für ${e.servings}</span></h3><button class="link-btn" data-act="diktat" data-art="zutaten">🎙️ diktieren</button></div>
+      <div class="card-title"><h3>Zutaten <span class="muted small">für ${e.servings} ${rezeptArt(e) === 'stueck' ? 'Stück' : e.servings === 1 ? 'Person' : 'Personen'}</span></h3><button class="link-btn" data-act="diktat" data-art="zutaten">🎙️ diktieren</button></div>
       ${e.ingredients.map((z, i) => `
         <div class="ing-edit">
           <input class="input" inputmode="decimal" placeholder="Menge" data-zi="${i}" data-f="qty" value="${zahlFeld(z.qty)}">
@@ -133,7 +149,8 @@ function neu() {
 
 const aktionen = {
   titel: () => {},
-  abbrechen: () => { const ziel = entwurf.id ? `#/rezept/${entwurf.id}` : '#/rezepte'; if (altesFoto === null && !entwurf.id && entwurf.photoId) fotoLoeschen(entwurf.photoId); entwurfLeeren(); location.hash = ziel; },
+  abbrechen: () => { const ziel = entwurf.id ? `#/rezept/${entwurf.id}` : '#/rezepte'; neueFotos.forEach(fotoLoeschen); entwurfLeeren(); location.hash = ziel; },
+  art: (el) => { einlesen(); entwurf.art = el.dataset.id; neu(); },
   port: (el) => { einlesen(); entwurf.servings = Math.max(1, Math.min(30, entwurf.servings + +el.dataset.d)); neu(); },
   tag: (el) => { einlesen(); const id = el.dataset.id; entwurf.tags = entwurf.tags.includes(id) ? entwurf.tags.filter((x) => x !== id) : [...entwurf.tags, id]; neu(); },
   mahl: (el) => { einlesen(); const id = el.dataset.id; entwurf.meals = entwurf.meals.includes(id) ? entwurf.meals.filter((x) => x !== id) : [...entwurf.meals, id]; neu(); },
@@ -155,15 +172,33 @@ const aktionen = {
     try {
       const data = await bildVerkleinern(file);
       einlesen();
-      if (entwurf.photoId && altesFoto === null) altesFoto = entwurf.photoId;
-      else if (entwurf.photoId) fotoLoeschen(entwurf.photoId);
       const fotoId = await fotoSpeichern(data);
       einlesen();
+      if (entwurf.photoId) wegFotos.add(entwurf.photoId);
+      neueFotos.add(fotoId);
       entwurf.photoId = fotoId;
       neu();
     } catch (e) { toast('Das Foto konnte nicht gelesen werden.'); }
   },
-  'foto-weg': () => { einlesen(); if (altesFoto === null) altesFoto = entwurf.photoId; else fotoLoeschen(entwurf.photoId); entwurf.photoId = null; neu(); },
+  'foto-weg': () => { einlesen(); wegFotos.add(entwurf.photoId); entwurf.photoId = null; neu(); },
+  originale: async (el) => {
+    const dateien = [...(el.files || [])];
+    if (!dateien.length) return;
+    const ziel = entwurf;
+    toast('Bilder werden vorbereitet …');
+    for (const f of dateien) {
+      try {
+        // größer als das Titelbild, damit Handschrift lesbar bleibt
+        const id = await fotoSpeichern(await bildVerkleinern(f, 1600, 700000));
+        if (entwurf !== ziel) { fotoLoeschen(id); return; }
+        einlesen();
+        neueFotos.add(id);
+        entwurf.originale.push(id);
+        neu();
+      } catch (e) { toast('Ein Bild konnte nicht gelesen werden.'); }
+    }
+  },
+  'o-weg': (el) => { einlesen(); const [id] = entwurf.originale.splice(+el.dataset.i, 1); if (id) wegFotos.add(id); neu(); },
   diktat: (el) => { einlesen(); diktatOeffnen(el.dataset.art); },
   speichern: () => {
     einlesen();
@@ -175,9 +210,9 @@ const aktionen = {
     const alt = e.id ? state.recipes.find((r) => r.id === e.id) : null;
     const id = speichern('recipes', {
       ...(alt || {}), id: e.id || undefined, title: e.title.trim(), servings: e.servings, tags, meals: e.meals,
-      ingredients: zutaten, steps: schritte, notes: e.notes.trim(), photoId: e.photoId || null,
+      ingredients: zutaten, steps: schritte, notes: e.notes.trim(), photoId: e.photoId || null, originale: e.originale, art: e.art || null,
     });
-    if (altesFoto && altesFoto !== e.photoId) fotoLoeschen(altesFoto);
+    wegFotos.forEach(fotoLoeschen);
     entwurfLeeren();
     toast('Rezept gespeichert ✓');
     location.hash = `#/rezept/${id}`;
@@ -187,8 +222,7 @@ const aktionen = {
     const ok = await fragen('Rezept löschen?', `„${entwurf.title}“ wird endgültig gelöscht. Einträge im Wochenplan bleiben als Notiz erhalten.`, 'Löschen', true);
     if (!ok) return;
     const id = entwurf.id;
-    if (entwurf.photoId) fotoLoeschen(entwurf.photoId);
-    if (altesFoto) fotoLoeschen(altesFoto);
+    new Set([entwurf.photoId, ...entwurf.originale, ...neueFotos, ...wegFotos]).forEach(fotoLoeschen);
     loeschen('recipes', id);
     entwurfLeeren();
     toast('Rezept gelöscht');
