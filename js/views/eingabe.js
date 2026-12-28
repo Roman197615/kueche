@@ -242,7 +242,7 @@ function planHtml() {
       </div>
       <div class="small" style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="${p.recipeId ? 'ing-have' : 'muted'}">${p.recipeId ? '📖 aus deinen Rezepten' : '✎ ohne Rezept (nur Notiz)'}</span>
-        <span class="stepper" style="transform:scale(.85);transform-origin:right"><button data-act="pl-pers" data-i="${i}" data-d="-1">−</button><span class="val">${p.persons} P.</span><button data-act="pl-pers" data-i="${i}" data-d="1">＋</button></span>
+        <span class="stepper" style="transform:scale(.85);transform-origin:right"><button data-act="pl-pers" data-i="${i}" data-d="-1">−</button><span class="val">${esc(p.persons)} P.</span><button data-act="pl-pers" data-i="${i}" data-d="1">＋</button></span>
       </div>
     </div>`).join('') + `<button class="btn soft block" data-act="pl-neu">＋ Mahlzeit hinzufügen</button>`;
 }

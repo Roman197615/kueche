@@ -18,7 +18,7 @@ function render() {
     <div class="card">
       <h2 style="margin-bottom:8px">👨‍👩‍👧 Haushalt</h2>
       <div class="kv" style="align-items:center"><span>Standard-Personen</span>
-        <span class="stepper"><button data-act="pers" data-d="-1">−</button><span class="val">${s.persons}</span><button data-act="pers" data-d="1">＋</button></span></div>
+        <span class="stepper"><button data-act="pers" data-d="-1">−</button><span class="val">${esc(s.persons)}</span><button data-act="pers" data-d="1">＋</button></span></div>
       <p class="small muted">Wird beim Einplanen und für die Mengen verwendet – pro Gericht änderbar.</p>
     </div>
 

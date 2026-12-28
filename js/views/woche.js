@@ -103,7 +103,7 @@ function wahlHtml() {
     <div class="search"><input class="input" id="w-suche" type="search" placeholder="Gericht suchen oder eintippen" value="${esc(wahl.suche)}" data-input="w-suche" data-enter="w-enter" autocomplete="off"></div>
     <div class="chips">${TAGS.map((t) => `<button class="chip ${wahl.filter.has(t.id) ? 'on' : ''}" data-act="w-filter" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}</div>
     <div class="kv" style="align-items:center;margin-bottom:6px"><b>Personen</b>
-      <span class="stepper"><button data-act="w-pers" data-d="-1">−</button><span class="val">${wahl.persons}</span><button data-act="w-pers" data-d="1">＋</button></span></div>
+      <span class="stepper"><button data-act="w-pers" data-d="-1">−</button><span class="val">${esc(wahl.persons)}</span><button data-act="w-pers" data-d="1">＋</button></span></div>
     <div id="w-liste">${wahlListe()}</div>`;
 }
 
@@ -153,7 +153,7 @@ function eintragOeffnen(id) {
   sheetOeffnen(`${sheetKopf(esc(e.title))}
     <p class="muted" style="margin:-8px 0 14px">${m.icon} ${m.name} · ${TAGNAMEN[d.getDay()]}, ${datumKurz(d)}</p>
     <div class="kv" style="align-items:center;margin-bottom:12px"><b>${einheitWort(rezeptVon(e.recipeId))}</b>
-      <span class="stepper"><button data-act="e-pers" data-d="-1">−</button><span class="val" id="e-pers">${e.persons}</span><button data-act="e-pers" data-d="1">＋</button></span></div>
+      <span class="stepper"><button data-act="e-pers" data-d="-1">−</button><span class="val" id="e-pers">${esc(e.persons)}</span><button data-act="e-pers" data-d="1">＋</button></span></div>
     <div class="stack">
       ${e.recipeId && state.recipes.some((r) => r.id === e.recipeId) ? '<button class="btn block" data-act="e-rezept">📖 Rezept öffnen</button>' : ''}
       <button class="btn soft block" data-act="e-aendern">🔄 Anderes Gericht</button>
@@ -196,7 +196,7 @@ export function einplanenOeffnen(opt) {
       <div class="week-nav"><button class="icon-btn" data-act="p-w" data-d="-1">‹</button>
         <div class="label small">${datumKurz(tage[0])} – ${datumKurz(tage[6])}</div>
         <button class="icon-btn" data-act="p-w" data-d="1">›</button></div>
-      ${!opt.verschiebe ? `<div class="kv" style="align-items:center;margin-bottom:8px"><b>${einheitWort(rezeptVon(opt.recipeId))}</b><span class="stepper"><button data-act="p-pers" data-d="-1">−</button><span class="val">${pers}</span><button data-act="p-pers" data-d="1">＋</button></span></div>` : ''}
+      ${!opt.verschiebe ? `<div class="kv" style="align-items:center;margin-bottom:8px"><b>${einheitWort(rezeptVon(opt.recipeId))}</b><span class="stepper"><button data-act="p-pers" data-d="-1">−</button><span class="val">${esc(pers)}</span><button data-act="p-pers" data-d="1">＋</button></span></div>` : ''}
       <div style="display:grid;grid-template-columns:62px repeat(4,1fr);gap:5px;align-items:center;font-size:13px">
         <span></span>${MAHLZEITEN.map((m) => `<span style="text-align:center">${m.icon}<br>${m.name.replace('essen', '').replace('Frühstück', 'Früh&shy;stück')}</span>`).join('')}
         ${tage.map((d) => `<b style="${iso(d) === h ? 'color:var(--salbei-dunkel)' : ''}">${TAGKURZ[d.getDay()]} ${d.getDate()}.</b>${MAHLZEITEN.map((m) => {

@@ -1,7 +1,7 @@
 // Optionale KI über Google Gemini (Gratis-Schlüssel aus Google AI Studio).
 // Ohne Schlüssel oder ohne Internet arbeitet die App mit der eingebauten Erkennung (parser.js).
 import { state } from './store.js';
-import { nachschlagen, rezeptFinden, lebensmittelErkennen, gross, iso, plusTage, EINHEITEN, TAGS } from './parser.js';
+import { nachschlagen, rezeptFinden, lebensmittelErkennen, gross, iso, plusTage, EINHEITEN, TAGS, anzahl } from './parser.js';
 import { KATEGORIEN } from './data/lebensmittel.js';
 
 const BASIS_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -144,7 +144,7 @@ function kiUmwandeln(r, { standardPersonen }) {
       meal: ['fruehstueck', 'jause', 'mittag', 'abend'].includes(p.mahlzeit) ? p.mahlzeit : 'mittag',
       title: f ? f.recipe.title : gross(p.gericht),
       recipeId: f ? f.recipe.id : null,
-      persons: p.personen || standardPersonen,
+      persons: anzahl(p.personen, standardPersonen),
     };
   });
   let rezept = null;
@@ -156,7 +156,7 @@ function rezeptUmwandeln(x, standardPersonen) {
   const tagIds = TAGS.map((t) => t.id);
   return {
     title: gross(x.titel || 'Neues Rezept'),
-    servings: x.portionen || standardPersonen,
+    servings: anzahl(x.portionen, standardPersonen),
     ingredients: (x.zutaten || []).filter((z) => z && z.name).map((z) => ({
       qty: typeof z.menge === 'number' ? z.menge : null,
       unit: EINHEITEN.includes(z.einheit) ? z.einheit : '',

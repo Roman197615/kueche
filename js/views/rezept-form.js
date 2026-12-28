@@ -1,6 +1,6 @@
 // Rezept anlegen / bearbeiten (auch Prüf-Bildschirm nach einem Rezept-Diktat)
 import { state, speichern, loeschen, fotoSpeichern, fotoLoeschen } from '../store.js';
-import { EINHEITEN, TAGS, ARTEN, MAHLZEITEN, tagsVon, tagsVorschlagen, lebensmittelErkennen, gross } from '../parser.js';
+import { EINHEITEN, TAGS, ARTEN, MAHLZEITEN, tagsVon, tagsVorschlagen, lebensmittelErkennen, gross, anzahl } from '../parser.js';
 import { esc, toast, fragen, fotoHtml, fotosLaden, bildVerkleinern, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, rezeptArt } from '../ui.js';
 import { spracheMoeglich, zuhoeren, stoppen } from '../voice.js';
 
@@ -22,7 +22,7 @@ function leererEntwurf(r = {}) {
   return {
     id: r.id || null,
     title: r.title || '',
-    servings: r.servings || state.settings.persons || 4,
+    servings: anzahl(r.servings, state.settings.persons || 4),
     tags: tagsVon(r).map((t) => t.id),
     meals: [...(r.meals || [])],
     ingredients: (r.ingredients || []).map((z) => ({ ...z })),
@@ -80,7 +80,7 @@ function render(id) {
       <label class="field"><span>Name des Gerichts</span><input class="input" data-input="titel" value="${esc(e.title)}" placeholder="z. B. Omas Erdäpfelgulasch"></label>
       <div class="chips wrap">${[['portionen', 'Für Personen'], ['stueck', 'Ergibt Stück (Torte, Kuchen)']].map(([k, n]) => `<button class="chip ${rezeptArt(e) === k ? 'on' : ''}" data-act="art" data-id="${k}">${n}</button>`).join('')}</div>
       <div class="kv" style="align-items:center"><b>${rezeptArt(e) === 'stueck' ? 'Stück' : 'Personen'}</b>
-        <span class="stepper"><button data-act="port" data-d="-1">−</button><span class="val">${e.servings}</span><button data-act="port" data-d="1">＋</button></span>
+        <span class="stepper"><button data-act="port" data-d="-1">−</button><span class="val">${esc(e.servings)}</span><button data-act="port" data-d="1">＋</button></span>
       </div>
       <p class="small muted" style="margin-top:8px">So viel ergeben die Zutaten unten. Ändern rechnet die Mengen nicht um.</p>
     </div>
@@ -95,7 +95,7 @@ function render(id) {
     </div>
 
     <div class="card">
-      <div class="card-title"><h3>Zutaten <span class="muted small">für ${e.servings} ${rezeptArt(e) === 'stueck' ? 'Stück' : e.servings === 1 ? 'Person' : 'Personen'}</span></h3><button class="link-btn" data-act="diktat" data-art="zutaten">🎙️ diktieren</button></div>
+      <div class="card-title"><h3>Zutaten <span class="muted small">für ${esc(e.servings)} ${rezeptArt(e) === 'stueck' ? 'Stück' : e.servings === 1 ? 'Person' : 'Personen'}</span></h3><button class="link-btn" data-act="diktat" data-art="zutaten">🎙️ diktieren</button></div>
       ${e.ingredients.map((z, i) => `
         <div class="ing-edit">
           <input class="input" inputmode="decimal" placeholder="Menge" data-zi="${i}" data-f="qty" value="${zahlFeld(z.qty)}">

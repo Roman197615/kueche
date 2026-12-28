@@ -1,5 +1,6 @@
 // Datenschicht: gleiche Funktionen für „lokal am Gerät“ (IndexedDB) und „synchronisiert“ (Firebase).
 import { firebaseConfig, HAUSHALT_ID } from './config.js';
+import { anzahl } from './parser.js';
 
 export const SAMMLUNGEN = ['recipes', 'pantry', 'plan', 'shopping'];
 
@@ -39,6 +40,14 @@ export function neueId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
+/** Zahlen aus Datenbank, Sicherung oder KI absichern, bevor sie angezeigt oder gespeichert werden */
+function geprueft(c, x) {
+  if (c === 'recipes' && x.servings != null) return { ...x, servings: anzahl(x.servings) };
+  if (c === 'plan' && x.persons != null) return { ...x, persons: anzahl(x.persons) };
+  return x;
+}
+function geprueftEinst(s) { return { ...s, persons: anzahl(s.persons, STANDARD_EINSTELLUNGEN.persons) }; }
+
 function sauber(obj) {
   return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
 }
@@ -77,9 +86,9 @@ const lokal = {
 
   async start() {
     this.db = await this.open();
-    for (const c of SAMMLUNGEN) state[c] = await this.all(c);
+    for (const c of SAMMLUNGEN) state[c] = (await this.all(c)).map((x) => geprueft(c, x));
     const s = await this.get('settings', 'main');
-    state.settings = { ...STANDARD_EINSTELLUNGEN, ...(s || {}) };
+    state.settings = geprueftEinst({ ...STANDARD_EINSTELLUNGEN, ...(s || {}) });
     delete state.settings.id;
     try { await navigator.storage?.persist?.(); } catch (e) { /* egal */ }
   },
@@ -109,7 +118,9 @@ const fb = {
     } catch (e) {
       this.db = fs.getFirestore(a);
     }
-    this.auth = au.getAuth(a);
+    // Nur E-Mail/Passwort: ohne den Pop-up-Teil lädt Firebase kein weiteres Google-Skript (apis.google.com) nach.
+    // Speicherorte und Reihenfolge wie bei getAuth – wer angemeldet ist, bleibt es.
+    this.auth = au.initializeAuth(a, { persistence: [au.indexedDBLocalPersistence, au.browserLocalPersistence, au.browserSessionPersistence] });
   },
   ref(c, id) { return this.m.doc(this.db, 'households', HAUSHALT_ID, c, id); },
   col(c) { return this.m.collection(this.db, 'households', HAUSHALT_ID, c); },
@@ -141,14 +152,14 @@ const fb = {
       for (const c of SAMMLUNGEN) {
         let erst = true;
         this.unsub.push(this.m.onSnapshot(this.col(c), (snap) => {
-          state[c] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          state[c] = snap.docs.map((d) => geprueft(c, { ...d.data(), id: d.id }));
           melden();
           if (erst) { erst = false; fertig(); }
         }, (err) => { console.error(c, err); fehlerMelden(err); if (erst) { erst = false; fertig(); } }));
       }
       let erst = true;
       this.unsub.push(this.m.onSnapshot(this.ref('settings', 'main'), (snap) => {
-        state.settings = { ...STANDARD_EINSTELLUNGEN, ...(snap.exists() ? snap.data() : {}) };
+        state.settings = geprueftEinst({ ...STANDARD_EINSTELLUNGEN, ...(snap.exists() ? snap.data() : {}) });
         melden();
         if (erst) { erst = false; fertig(); if (offen <= 0) clearTimeout(timer); }
       }, (err) => { console.error(err); fehlerMelden(err); if (erst) { erst = false; fertig(); } }));
@@ -213,7 +224,7 @@ export function ichEmail() {
 
 /** Speichert ein Objekt (neu oder geändert). Gibt die id zurück. */
 export function speichern(c, obj) {
-  const neu = { ...obj, id: obj.id || neueId(), updatedAt: Date.now() };
+  const neu = { ...geprueft(c, obj), id: obj.id || neueId(), updatedAt: Date.now() };
   if (!obj.createdAt) { neu.createdAt = Date.now(); if (ichEmail()) neu.by = ichEmail(); }
   const liste = state[c];
   const i = liste.findIndex((x) => x.id === neu.id);
@@ -240,7 +251,7 @@ export function stapel({ save = [], remove = [] }) {
   const ids = [];
   for (const [c, id] of remove) { state[c] = state[c].filter((x) => x.id !== id); adapter.remove(c, id).catch(fehlerMelden); }
   for (const [c, obj] of save) {
-    const neu = { ...obj, id: obj.id || neueId(), updatedAt: Date.now(), createdAt: obj.createdAt || Date.now() };
+    const neu = { ...geprueft(c, obj), id: obj.id || neueId(), updatedAt: Date.now(), createdAt: obj.createdAt || Date.now() };
     if (!obj.createdAt && ichEmail()) neu.by = ichEmail();
     const i = state[c].findIndex((x) => x.id === neu.id);
     if (i >= 0) state[c][i] = neu; else state[c].push(neu);
@@ -252,7 +263,7 @@ export function stapel({ save = [], remove = [] }) {
 }
 
 export function einstellungen(teil) {
-  state.settings = { ...state.settings, ...teil };
+  state.settings = geprueftEinst({ ...state.settings, ...teil });
   melden();
   adapter.saveSettings(state.settings).catch(fehlerMelden);
 }

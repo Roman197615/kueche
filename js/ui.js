@@ -148,8 +148,8 @@ export function rezeptArt(r) {
   if (r?.art) return r.art;
   return /torte|(?<!pfann|eier|erdäpfel|palat)kuchen|guglhupf|kekse/i.test(r?.title || '') ? 'stueck' : 'portionen';
 }
-export function mengeFuer(r, n) { return rezeptArt(r) === 'stueck' ? `${n} Stück` : `${n} ${n === 1 ? 'Person' : 'Personen'}`; }
-export function mengeKurz(r, n) { return rezeptArt(r) === 'stueck' ? `${n} Stk.` : `${n} P.`; }
+export function mengeFuer(r, n) { return rezeptArt(r) === 'stueck' ? `${esc(n)} Stück` : `${esc(n)} ${n === 1 ? 'Person' : 'Personen'}`; }
+export function mengeKurz(r, n) { return rezeptArt(r) === 'stueck' ? `${esc(n)} Stk.` : `${esc(n)} P.`; }
 
 export function emojiFuer(r) {
   const t = (r.title || '').toLowerCase();

@@ -1,7 +1,7 @@
 // Unsere Küche – Hauptprogramm: Seitenwechsel, Klicks, Neuzeichnen.
 import * as store from './store.js';
 import { state } from './store.js';
-import { ansicht, setZeichnen, sheetZu, sheetAktion, sheetOffen, toast, fotosLaden } from './ui.js';
+import { ansicht, setZeichnen, sheetZu, sheetAktion, sheetOffen, toast, fotosLaden, esc } from './ui.js';
 import { spracheOeffnen } from './views/eingabe.js';
 import start from './views/start.js';
 import rezepte from './views/rezepte.js';
@@ -116,7 +116,7 @@ store.onError((t) => toast(t));
     if (state.fbFehler) toast('Sync nicht erreichbar – lokal gespeichert.');
   } catch (e) {
     console.error(e);
-    viewEl.innerHTML = `<div class="card"><h2>Hoppla</h2><p class="muted">Die App konnte nicht starten: ${String(e.message || e)}</p></div>`;
+    viewEl.innerHTML = `<div class="card"><h2>Hoppla</h2><p class="muted">Die App konnte nicht starten: ${esc(e.message || e)}</p></div>`;
     return;
   }
   zeichnen(true);

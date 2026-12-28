@@ -15,7 +15,7 @@
 <p id="sum"></p>
 <ul id="out"></ul>
 <script type="module">
-import { lebensmittelErkennen, absichtErkennen, planErkennen, rezeptErkennen, mengeText, nachschlagen } from './js/parser.js';
+import { lebensmittelErkennen, absichtErkennen, planErkennen, rezeptErkennen, mengeText, nachschlagen, anzahl } from './js/parser.js';
 import { listeErzeugen, skalieren } from './js/shopping.js';
 
 const out = document.getElementById('out');
@@ -83,6 +83,12 @@ pruef('Rezept-Titel', rz.title === 'Zucchini-Nudeln', rz.title);
 pruef('4 Zutaten', rz.ingredients.length === 4, J(rz.ingredients));
 pruef('3 Schritte', rz.steps.length === 3, J(rz.steps));
 pruef('vegetarisch + warm', rz.tags.includes('vegetarisch') && rz.tags.includes('warm'), J(rz.tags));
+
+// Eingeschleuster Code in Zahlen (KI, Sicherung) darf nie übrig bleiben
+pruef('Code statt Zahl → Standard', anzahl('<img src=x onerror=alert(1)>', 4) === 4);
+pruef('Zahl mit Code dahinter → nur Zahl', anzahl('6<script>', 4) === 6);
+pruef('Text „4 Personen“ → 4', anzahl('4 Personen', 2) === 4);
+pruef('normale Zahl bleibt', anzahl(12, 4) === 12 && anzahl(null, 3) === 3);
 
 // Mengen
 pruef('1500 g → 1,5 kg', mengeText(1500, 'g') === '1,5 kg', mengeText(1500, 'g'));

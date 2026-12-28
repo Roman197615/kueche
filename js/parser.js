@@ -75,6 +75,15 @@ function zahl(w) {
   return null;
 }
 
+/**
+ * Personen- bzw. Stückzahl als echte Zahl. Was von außen kommt (KI, Sicherung, Datenbank),
+ * könnte Text mit eingeschleustem Code sein – hier bleibt nur die Zahl übrig.
+ */
+export function anzahl(v, standard = 4) {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? Math.min(500, Math.round(n * 100) / 100) : standard;
+}
+
 export function gross(s) {
   s = String(s || '').trim();
   return s ? s.charAt(0).toLocaleUpperCase('de') + s.slice(1) : s;
