@@ -89,7 +89,8 @@ Die App lernt mit: Ordnet ihr etwas einem anderen Lagerort oder Supermarkt-Berei
 - **Rezepte → 📕 Buch/PDF** bzw. im Rezept **🖨️ Drucken / PDF**.
 - **Original aufheben**: im Rezept unter ✎ „Original-Rezept“ beliebig viele Bilder dazulegen; sie erscheinen im Rezept und im PDF.
 - **Instagram/TikTok**: Screenshot machen und „Aus Foto“ verwenden.
-- **Kategorien**: Suppe, Salat, Dessert, Kuchen, Torte – beim Rezept wählbar und oben als Filter. Ohne Auswahl zählt der Name (z. B. „Etienne-Torte“).
+- **Kategorien**: Vorspeise, Suppe, Salat, Hauptspeise, Dessert, Kuchen, Torte, Kekse – beim Rezept wählbar und oben als Filter. Was ihr selbst anhakt, bleibt so. „Vegetarisch/Vegan“ gibt es nur bei Vorspeisen und Hauptspeisen.
+- **Rezepte einordnen**: Knopf unter den Filtern. Zeigt Vorschläge für alle Rezepte (mit KI-Schlüssel genauer), übernommen wird erst nach „Übernehmen“; rücknehmbar.
 - **Torten & Kuchen**: „Ergibt Stück“ – dann wird nicht nach Personen umgerechnet.
 - Gerichte im Wochenplan stehen automatisch auf der Einkaufsliste; beim Ändern oder Löschen verschwinden ihre Mengen wieder.
 

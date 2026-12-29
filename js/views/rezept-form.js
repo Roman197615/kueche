@@ -1,6 +1,6 @@
 // Rezept anlegen / bearbeiten (auch Prüf-Bildschirm nach einem Rezept-Diktat)
 import { state, speichern, loeschen, fotoSpeichern, fotoLoeschen } from '../store.js';
-import { EINHEITEN, TAGS, ARTEN, MAHLZEITEN, tagsVon, tagsVorschlagen, lebensmittelErkennen, gross, anzahl } from '../parser.js';
+import { EINHEITEN, TAGS, ARTEN, MAHLZEITEN, tagsVon, tagsVorschlagen, artVorschlag, istArt, vegZaehlt, passendZurArt, lebensmittelErkennen, gross, anzahl } from '../parser.js';
 import { esc, toast, fragen, fotoHtml, fotosLaden, bildVerkleinern, sheetOeffnen, sheetInhalt, sheetZu, sheetKopf, rezeptArt } from '../ui.js';
 import { spracheMoeglich, zuhoeren, stoppen } from '../voice.js';
 
@@ -23,7 +23,8 @@ function leererEntwurf(r = {}) {
     id: r.id || null,
     title: r.title || '',
     servings: anzahl(r.servings, state.settings.persons || 4),
-    tags: tagsVon(r).map((t) => t.id),
+    // auch Ausgeblendetes behalten, falls die Kategorie noch geändert wird
+    tags: [...new Set([...(r.tags || []), ...tagsVon(r).map((t) => t.id)])],
     meals: [...(r.meals || [])],
     ingredients: (r.ingredients || []).map((z) => ({ ...z })),
     steps: [...(r.steps || [])],
@@ -31,6 +32,8 @@ function leererEntwurf(r = {}) {
     photoId: r.photoId || null,
     originale: [...(r.originale || [])],
     art: r.art || null,
+    // Selbst gewählt (oder schon gespeichert): beim Speichern nichts mehr dazuraten
+    selbst: !!r.id,
     createdAt: r.createdAt || null,
   };
 }
@@ -89,7 +92,7 @@ function render(id) {
       <h3 style="margin-bottom:8px">Kategorie</h3>
       <div class="chips wrap">${ARTEN.map((a) => `<button class="chip ${e.tags.includes(a.id) ? 'on' : ''}" data-act="tag" data-id="${a.id}">${a.icon} ${a.name}</button>`).join('')}</div>
       <div class="card-title" style="margin-top:10px"><h3>Eigenschaften</h3><button class="link-btn" data-act="tags-auto">✨ vorschlagen</button></div>
-      <div class="chips wrap">${TAGS.filter((t) => !ARTEN.includes(t)).map((t) => `<button class="chip ${e.tags.includes(t.id) ? 'on' : ''}" data-act="tag" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}</div>
+      <div class="chips wrap">${TAGS.filter((t) => !ARTEN.includes(t) && (vegZaehlt(e.tags) || !['vegetarisch', 'vegan'].includes(t.id))).map((t) => `<button class="chip ${e.tags.includes(t.id) ? 'on' : ''}" data-act="tag" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}</div>
       <div class="section-label" style="margin-top:10px">Passt zu</div>
       <div class="chips wrap">${MAHLZEITEN.map((m) => `<button class="chip ${e.meals.includes(m.id) ? 'on' : ''}" data-act="mahl" data-id="${m.id}">${m.icon} ${m.name}</button>`).join('')}</div>
     </div>
@@ -154,11 +157,23 @@ const aktionen = {
   abbrechen: () => { const ziel = entwurf.id ? `#/rezept/${entwurf.id}` : '#/rezepte'; neueFotos.forEach(fotoLoeschen); entwurfLeeren(); location.hash = ziel; },
   art: (el) => { einlesen(); entwurf.art = el.dataset.id; neu(); },
   port: (el) => { einlesen(); entwurf.servings = Math.max(1, Math.min(30, entwurf.servings + +el.dataset.d)); neu(); },
-  tag: (el) => { einlesen(); const id = el.dataset.id; entwurf.tags = entwurf.tags.includes(id) ? entwurf.tags.filter((x) => x !== id) : [...entwurf.tags, id]; neu(); },
+  tag: (el) => {
+    einlesen();
+    const id = el.dataset.id;
+    const an = !entwurf.tags.includes(id);
+    let tags = an ? [...entwurf.tags, id] : entwurf.tags.filter((x) => x !== id);
+    // Widersprüche auflösen: vegetarisch/vegan und Fleisch/Fisch schließen sich aus
+    if (an && ['fleisch', 'fisch'].includes(id)) tags = tags.filter((x) => !['vegetarisch', 'vegan'].includes(x));
+    if (an && ['vegetarisch', 'vegan'].includes(id)) tags = tags.filter((x) => !['fleisch', 'fisch'].includes(x));
+    entwurf.tags = tags;
+    entwurf.selbst = true;
+    neu();
+  },
   mahl: (el) => { einlesen(); const id = el.dataset.id; entwurf.meals = entwurf.meals.includes(id) ? entwurf.meals.filter((x) => x !== id) : [...entwurf.meals, id]; neu(); },
   'tags-auto': () => {
     einlesen();
-    const vorschlag = tagsVorschlagen(entwurf.ingredients.filter((z) => z.name), entwurf.steps.join('. '), state.settings.foodMemory);
+    const vorschlag = tagsVorschlagen(entwurf.ingredients.filter((z) => z.name), entwurf.steps.join('. '), state.settings.foodMemory, entwurf.title);
+    entwurf.selbst = true;
     entwurf.tags = [...new Set([...entwurf.tags.filter((t) => ['kinder', 'gesund'].includes(t) || ARTEN.some((a) => a.id === t)), ...vorschlag])];
     neu();
   },
@@ -208,12 +223,15 @@ const aktionen = {
     if (!e.title.trim()) { toast('Bitte gib dem Rezept einen Namen.'); document.querySelector('[data-input="titel"]')?.focus(); return; }
     const zutaten = e.ingredients.filter((z) => z.name && z.name.trim()).map((z) => ({ qty: z.qty, unit: z.unit || '', name: gross(z.name.trim()) }));
     const schritte = e.steps.map((s) => s.trim()).filter(Boolean);
-    // nur eine Kategorie gewählt: Eigenschaften trotzdem vorschlagen
-    const tags = e.tags.some((t) => !ARTEN.some((a) => a.id === t)) ? e.tags : [...e.tags, ...tagsVorschlagen(zutaten, schritte.join('. '), state.settings.foodMemory)];
+    // Neues Rezept ohne eigene Wahl: Eigenschaften vorschlagen. Sonst gilt genau das Angehakte.
+    let tags = e.tags;
+    if (!e.selbst && tags.every(istArt)) tags = [...tags, ...tagsVorschlagen(zutaten, schritte.join('. '), state.settings.foodMemory, e.title)];
+    if (!e.selbst && !tags.some(istArt)) tags = [...tags, ...artVorschlag({ title: e.title, meals: e.meals })];
     const alt = e.id ? state.recipes.find((r) => r.id === e.id) : null;
     const id = speichern('recipes', {
-      ...(alt || {}), id: e.id || undefined, title: e.title.trim(), servings: e.servings, tags, meals: e.meals,
+      ...(alt || {}), id: e.id || undefined, title: e.title.trim(), servings: e.servings, tags: passendZurArt(tags), meals: e.meals,
       ingredients: zutaten, steps: schritte, notes: e.notes.trim(), photoId: e.photoId || null, originale: e.originale, art: e.art || null,
+      einordnungFest: true, einordnungVorher: null,
     });
     wegFotos.forEach(fotoLoeschen);
     entwurfLeeren();

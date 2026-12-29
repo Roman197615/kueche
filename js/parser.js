@@ -513,18 +513,54 @@ function fuellPlan(s) {
 
 // Kategorie (Art des Gerichts). Gespeichert wie die Eigenschaften in r.tags.
 export const ARTEN = [
+  { id: 'vorspeise', name: 'Vorspeise', icon: '🫒', titel: /vorspeise|carpaccio|bruschetta|antipasti/i },
   { id: 'suppe', name: 'Suppe', icon: '🥣', titel: /suppe/i },
   { id: 'salat', name: 'Salat', icon: '🥗', titel: /salat/i },
+  { id: 'hauptspeise', name: 'Hauptspeise', icon: '🍽️', titel: /raclette|fondue|schnitzel|braten|gulasch|risotto|lasagne|spaghetti|curry|auflauf/i },
   { id: 'dessert', name: 'Dessert', icon: '🍮', titel: /dessert|tiramisu|panna cotta|mousse au|pudding|sorbet|crème brûlée/i },
-  { id: 'kuchen', name: 'Kuchen', icon: '🍰', titel: /(?<!pfann|eier|erdäpfel|kartoffel|palat|leb|reibe)kuchen|guglhupf/i },
+  { id: 'kuchen', name: 'Kuchen', icon: '🍰', titel: /(?<!pfann|eier|erdäpfel|kartoffel|palat|leb|reibe)kuchen|gugelhupf|guglhupf/i },
   { id: 'torte', name: 'Torte', icon: '🎂', titel: /torte(?!l)/i },
+  { id: 'kekse', name: 'Kekse', icon: '🍪', titel: /keks|plätzchen|busserl|cookie|lebkuchen|vanillekipferl|florentiner/i },
 ];
+export const istArt = (id) => ARTEN.some((a) => a.id === id);
 
-/** Eigenschaften eines Rezepts samt Kategorie. Ohne gewählte Kategorie zählt der Name (die gespeicherten Daten bleiben unverändert). */
+/** Kategorie nach dem Namen; sonst Hauptspeise, wenn es zu Mittag oder Abend passt. */
+export function artVorschlag(r) {
+  const nachName = ARTEN.filter((a) => a.titel.test(r.title || '')).map((a) => a.id);
+  // „Kekskuchen“ ist ein Kuchen, „Schnitzelsalat“ ein Salat
+  const klar = nachName.filter((id) => id !== 'hauptspeise' && !(id === 'kekse' && nachName.length > 1));
+  if (klar.length) return klar.slice(0, 1);
+  if (nachName.length || (r.meals || []).some((m) => m === 'mittag' || m === 'abend')) return ['hauptspeise'];
+  return [];
+}
+
+/** „Vegetarisch“ und „Vegan“ gibt es nur bei Vorspeisen und Hauptspeisen. */
+export const vegZaehlt = (ids) => ids.includes('vorspeise') || ids.includes('hauptspeise');
+export const passendZurArt = (ids) => (vegZaehlt(ids) ? ids : ids.filter((id) => id !== 'vegetarisch' && id !== 'vegan'));
+
+/** Eigenschaften samt Kategorie. Nur solange niemand selbst gewählt hat, wird die Kategorie abgeleitet. */
 export function tagsVon(r) {
   const ids = new Set(r.tags || []);
-  if (!ARTEN.some((a) => ids.has(a.id))) ARTEN.forEach((a) => { if (a.titel.test(r.title || '')) ids.add(a.id); });
-  return TAGS.filter((t) => ids.has(t.id));
+  if (!r.einordnungFest && !ARTEN.some((a) => ids.has(a.id))) artVorschlag(r).forEach((id) => ids.add(id));
+  const zeigen = passendZurArt([...ids]);
+  return TAGS.filter((t) => zeigen.includes(t.id));
+}
+
+const ERSATZ = /vegan|vegetarisch|veggie|soja|tofu|seitan|pflanzlich|fleischlos/i;
+const FLEISCH = /(?<!frucht|kokos|kürbis)fleisch(?!los|tomate|paradeiser)|speck(?!ig)|schinken|wurst|würst|salami|chorizo|prosciutto|pancetta|bacon|mortadella|selch|rind(?!e)|kalb|schwein|lamm(?!salat)|h[uü]hn(?!er[- ]?ei)|hendl|hähnchen|geflügel|pute|truthahn|\bente\b|entenbrust|\bgans|\bwild\b|wildfleisch|wildragout|hirsch|\breh\b|rehragout|kaninchen|faschiert|hackfleisch|leber(?!knödelfrei)|\bschnitzel|\bsteaks?\b|ripperl|kotelett|grammel|kebab|döner|cevap|ćevap|bolognese|carbonara|gelatine|(?<!butter|kokos)schmalz/i;
+const FISCH = /fisch|lachs(?!schinken)|forelle|thun|garnele|shrimp|krabbe|scampi|muschel(?!nudel)|sardell|an[cs]h?ovi|sardine|karpfen|zander|kabeljau|dorsch|makrele|hering|calamari|krebs|meeresfrüchte|kaviar|worcester/i;
+// Gibt es mit und ohne Fleisch: nie von selbst als vegetarisch bezeichnen
+const UNKLAR = /raclette|fondue|burger|grill/i;
+
+/** Fleisch / Fisch / vegetarisch / vegan aus Name und Zutaten – im Zweifel nicht vegetarisch. */
+export function ernaehrung(title, zutaten, memory = {}) {
+  const namen = [title || '', ...zutaten.map((z) => z.name || '')].filter((n) => n && !ERSATZ.test(n));
+  const diets = zutaten.filter((z) => !ERSATZ.test(z.name || '')).map((z) => nachschlagen(z.name, memory).diet);
+  const fleisch = diets.includes('F') || namen.some((n) => FLEISCH.test(n));
+  const fisch = diets.includes('S') || namen.some((n) => FISCH.test(n));
+  const vegetarisch = !fleisch && !fisch && zutaten.length > 0 && !(UNKLAR.test(title || '') && !ERSATZ.test(title || ''));
+  const vegan = vegetarisch && !diets.includes('T') && !diets.includes('?');
+  return { fleisch, fisch, vegetarisch, vegan };
 }
 
 export const TAGS = [
@@ -540,15 +576,9 @@ export const TAGS = [
   { id: 'gesund', name: 'Gesund', icon: '💚' },
 ];
 
-export function tagsVorschlagen(zutaten, schritteText = '', memory = {}) {
-  const tags = new Set();
-  const diets = zutaten.map((z) => nachschlagen(z.name, memory).diet);
-  const fleisch = diets.includes('F');
-  const fisch = diets.includes('S');
-  if (fleisch) tags.add('fleisch');
-  if (fisch) tags.add('fisch');
-  if (!fleisch && !fisch && zutaten.length) tags.add('vegetarisch');
-  if (!fleisch && !fisch && zutaten.length && !diets.includes('T') && !diets.includes('?')) tags.add('vegan');
+export function tagsVorschlagen(zutaten, schritteText = '', memory = {}, titel = '') {
+  const e = ernaehrung(titel, zutaten, memory);
+  const tags = new Set(Object.keys(e).filter((k) => e[k]));
   const s = schritteText.toLowerCase();
   if (/brat|koch|back|ofen|backrohr|dünst|gar|grill|röst|frittier|überbacken|köchel|erhitz|pfanne|topf|dämpf|schmor|wärm/.test(s)) tags.add('warm');
   else if (zutaten.length) tags.add('kalt');
@@ -629,7 +659,7 @@ export function rezeptErkennen(text, memory = {}, standardPersonen = 4) {
     servings: portionen,
     ingredients: zutaten,
     steps: schritte,
-    tags: tagsVorschlagen(zutaten, schritteText, memory),
+    tags: tagsVorschlagen(zutaten, schritteText, memory, titel),
     meals: [],
   };
 }

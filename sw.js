@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern.
 // Bei jeder neuen Version die Nummer erhöhen.
-const CACHE = 'unsere-kueche-v6';
+const CACHE = 'unsere-kueche-v7';
 // Firebase-Bibliothek: eigener Speicher, bleibt über App-Versionen hinweg. Version wie FB_V in js/store.js.
 const FB_CACHE = 'unsere-kueche-firebase-10.14.1';
 const FB_DATEIEN = ['app', 'firestore', 'auth'].map((n) => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${n}.js`);
@@ -9,7 +9,7 @@ const DATEIEN = [
   'js/app.js', 'js/config.js', 'js/store.js', 'js/parser.js', 'js/ui.js', 'js/voice.js', 'js/ai.js', 'js/shopping.js', 'js/suggest.js',
   'js/data/lebensmittel.js', 'js/data/beispielrezepte.js',
   'js/views/start.js', 'js/views/rezepte.js', 'js/views/rezept.js', 'js/views/rezept-form.js', 'js/views/woche.js',
-  'js/views/einkauf.js', 'js/views/vorrat.js', 'js/views/import.js', 'js/views/rezeptbuch.js', 'js/neues.js', 'js/planliste.js', 'js/planaktion.js', 'js/pdf.js', 'js/views/einstellungen.js', 'js/views/login.js', 'js/views/eingabe.js',
+  'js/views/einkauf.js', 'js/views/vorrat.js', 'js/views/import.js', 'js/views/rezeptbuch.js', 'js/views/einordnen.js', 'js/neues.js', 'js/planliste.js', 'js/planaktion.js', 'js/pdf.js', 'js/views/einstellungen.js', 'js/views/login.js', 'js/views/eingabe.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 

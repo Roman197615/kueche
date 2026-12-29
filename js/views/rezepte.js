@@ -9,6 +9,7 @@ import { kiBereit, kiIdeen } from '../ai.js';
 import { BEISPIELREZEPTE } from '../data/beispielrezepte.js';
 import { fotoImportOeffnen, linkImportOeffnen } from './import.js';
 import { rezeptbuchOeffnen } from './rezeptbuch.js';
+import { einordnenOeffnen, einordnenHinweis } from './einordnen.js';
 
 export function rezeptPasst(r, filter, suche) {
   const ids = tagsVon(r).map((t) => t.id);
@@ -60,7 +61,7 @@ function render() {
       <div class="head-actions"><button class="icon-btn salbei" data-act="neu" aria-label="Neues Rezept">＋</button></div>
     </div>
     <div class="search"><input class="input" type="search" placeholder="Suchen – Name oder Zutat" value="${esc(ansicht.suche)}" data-input="suche"></div>
-    <div class="chips">${ARTEN.map((a) => `<button class="chip ${f.has(a.id) ? 'on' : ''}" data-act="filter" data-id="${a.id}">${a.icon} ${a.name}</button>`).join('')}</div>
+    <div class="chips wrap">${ARTEN.map((a) => `<button class="chip ${f.has(a.id) ? 'on' : ''}" data-act="filter" data-id="${a.id}">${a.icon} ${a.name}</button>`).join('')}</div>
     <div class="chips">
       ${TAGS.filter((t) => !ARTEN.includes(t)).map((t) => `<button class="chip ${f.has(t.id) ? 'on' : ''}" data-act="filter" data-id="${t.id}">${t.icon} ${t.name}</button>`).join('')}
       ${MAHLZEITEN.map((m) => `<button class="chip ${f.has(m.id) ? 'on' : ''}" data-act="filter" data-id="${m.id}">${m.icon} ${m.name}</button>`).join('')}
@@ -75,6 +76,7 @@ function render() {
       <button class="btn soft small" data-act="aus-link">🔗 Aus Link</button>
       ${state.recipes.length ? '<button class="btn soft small" data-act="rezeptbuch">📕 Buch/PDF</button>' : ''}
     </div>
+    ${einordnenHinweis()}
     <div id="rliste">${liste()}</div>`;
 }
 
@@ -129,6 +131,7 @@ const aktionen = {
   'aus-foto': () => fotoImportOeffnen(),
   'aus-link': () => linkImportOeffnen(),
   rezeptbuch: () => rezeptbuchOeffnen(),
+  einordnen: () => einordnenOeffnen(),
 };
 
 export default { render, aktionen };
