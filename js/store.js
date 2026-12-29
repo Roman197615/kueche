@@ -102,7 +102,8 @@ const lokal = {
 };
 
 // ═══════════════ Firebase (Sync zwischen Geräten) ═══════════════
-const FB_V = '10.14.1';
+const FB_V = '10.14.1'; // auch in sw.js ändern
+const AUFRAEUMEN = 'kueche-aufraeumen';
 const fb = {
   m: null, db: null, auth: null, unsub: [],
   async laden() {
@@ -138,6 +139,8 @@ const fb = {
         } else {
           state.needsLogin = true;
           for (const c of SAMMLUNGEN) state[c] = [];
+          state.settings = { ...STANDARD_EINSTELLUNGEN };
+          await this.aufraeumen();
         }
         melden();
         if (erstes) { erstes = false; res(); }
@@ -148,7 +151,7 @@ const fb = {
     return new Promise((res) => {
       let offen = SAMMLUNGEN.length + 1;
       const fertig = () => { if (--offen === 0) res(); };
-      const timer = setTimeout(() => { offen = -99; res(); }, 10000);
+      const timer = setTimeout(() => { offen = -99; res(); }, navigator.onLine ? 10000 : 3000);
       for (const c of SAMMLUNGEN) {
         let erst = true;
         this.unsub.push(this.m.onSnapshot(this.col(c), (snap) => {
@@ -176,11 +179,31 @@ const fb = {
   async savePhoto(id, data) { await this.m.setDoc(this.ref('photos', id), { data }); },
   async deletePhoto(id) { await this.m.deleteDoc(this.ref('photos', id)); },
   async allPhotos() {
+    // Ohne Internet liefert Firebase nur die schon angesehenen Fotos; was fehlt, zählt exportieren()
     const s = await this.m.getDocs(this.col('photos'));
     return s.docs.map((d) => ({ id: d.id, data: d.data().data }));
   },
   async login(email, pw) { await this.m.signInWithEmailAndPassword(this.auth, email, pw); },
-  async logout() { await this.m.signOut(this.auth); },
+  async logout() {
+    localStorage.setItem(AUFRAEUMEN, '1');
+    await this.m.signOut(this.auth);
+    location.reload(); // danach löscht aufraeumen() die Daten dieses Geräts
+  },
+  /** Nach dem Abmelden: die am Gerät gespeicherte Kopie der Haushaltsdaten löschen (in Firebase bleibt alles) */
+  async aufraeumen() {
+    if (!localStorage.getItem(AUFRAEUMEN)) return;
+    try {
+      await this.m.clearIndexedDbPersistence(this.db);
+      localStorage.removeItem(AUFRAEUMEN);
+    } catch (e) { console.warn('Gerätekopie wird beim nächsten Start gelöscht', e); } // z. B. noch ein zweites Fenster offen
+  },
+  /** true, wenn Einträge dieses Geräts noch nicht bei Firebase angekommen sind */
+  async ausstehend() {
+    return Promise.race([
+      this.m.waitForPendingWrites(this.db).then(() => false, () => true),
+      new Promise((r) => { setTimeout(() => r(true), 4000); }),
+    ]);
+  },
 };
 
 let adapter = lokal;
@@ -198,16 +221,8 @@ export async function start() {
   if (firebaseConfig && firebaseConfig.apiKey) {
     state.mode = 'firebase';
     adapter = fb;
-    try {
-      await fb.start();
-    } catch (e) {
-      console.error('Firebase nicht erreichbar – lokaler Modus', e);
-      state.mode = 'local';
-      adapter = lokal;
-      state.needsLogin = false;
-      await lokal.start();
-      state.fbFehler = true;
-    }
+    // Kein Ausweichen auf einen zweiten, leeren Speicher: Einträge dort kämen nie beim anderen Gerät an.
+    await fb.start();
   } else {
     await lokal.start();
   }
@@ -292,6 +307,14 @@ export function fotoLoeschen(id) {
 
 export async function login(email, pw) { return fb.login(email, pw); }
 export async function logout() { return fb.logout(); }
+export async function ausstehend() { return state.mode === 'firebase' ? fb.ausstehend() : false; }
+
+/** Fotos, die in Rezepten vorkommen, aber in der Liste fehlen */
+export function fehlendeFotos(rezepte, fotos) {
+  const da = new Set(fotos.filter((f) => f.data).map((f) => f.id));
+  const noetig = new Set(rezepte.flatMap((r) => [r.photoId, ...(r.originale || [])]).filter(Boolean));
+  return [...noetig].filter((id) => !da.has(id));
+}
 
 /** Sicherung als Objekt */
 export async function exportieren() {

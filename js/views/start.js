@@ -9,6 +9,15 @@ import { LAGERORTE } from '../data/lebensmittel.js';
 import { kochenOeffnen } from './vorrat.js';
 import { beispieleLaden } from './rezepte.js';
 
+const SPAETER = 'kueche-sicherung-spaeter';
+const TAG = 86400000;
+/** Alle 30 Tage erinnern; „Später“ gibt eine Woche Ruhe. Es genügt, wenn einer von beiden sichert. */
+function sicherungFaellig() {
+  if (!state.recipes.length) return false;
+  if (Date.now() - (state.settings.lastBackup || 0) < 30 * TAG) return false;
+  return Date.now() - Number(localStorage.getItem(SPAETER) || 0) > 7 * TAG;
+}
+
 function gruss() {
   const h = new Date().getHours();
   if (h < 10) return 'Guten Morgen ☀️';
@@ -49,6 +58,12 @@ function render() {
     ${neu.length ? `<div class="card salbei">
       <div class="card-title"><h2>🆕 Neu</h2><button class="link-btn" data-act="gesehen">Gesehen ✓</button></div>
       ${neu.map((p) => p.zeilen.map((z) => `<p style="margin:0 0 8px">${z.icon} <b>${esc(p.wer)}</b> ${esc(z.text)}:<br><span class="muted">${esc(z.namen.slice(0, 5).join(', '))}${z.namen.length > 5 ? ` … und ${z.namen.length - 5} mehr` : ''}</span></p>`).join('')).join('')}
+    </div>` : ''}
+
+    ${sicherungFaellig() ? `<div class="card beige">
+      <div class="card-title"><h2>💾 Zeit für eine Sicherung</h2><button class="link-btn" data-act="sicherung-spaeter">Später</button></div>
+      <p class="muted" style="margin-bottom:12px">${state.settings.lastBackup ? 'Die letzte ist über einen Monat alt.' : 'Ihr habt noch keine gemacht.'} So bleiben eure Rezepte auch dann erhalten, wenn einmal etwas schiefgeht.</p>
+      <a class="btn soft block" href="#/einstellungen">Zu den Einstellungen</a>
     </div>` : ''}
 
     ${leer ? `<div class="card salbei">
@@ -106,6 +121,7 @@ function render() {
 }
 
 const aktionen = {
+  'sicherung-spaeter': () => { localStorage.setItem(SPAETER, String(Date.now())); zeichnen(); },
   gesehen: () => { gesehenSetzen(); zeichnen(); },
   kochen: () => kochenOeffnen(),
   beispiele: () => beispieleLaden(),

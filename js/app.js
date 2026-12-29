@@ -69,6 +69,7 @@ function aktionFinden(name) {
 const GLOBAL = {
   voice: () => spracheOeffnen(),
   'sheet-zu': () => sheetZu(),
+  'neu-laden': () => location.reload(),
   gehe: (el) => { location.hash = el.dataset.to; },
 };
 
@@ -113,10 +114,15 @@ store.onError((t) => toast(t));
 (async () => {
   try {
     await store.start();
-    if (state.fbFehler) toast('Sync nicht erreichbar – lokal gespeichert.');
   } catch (e) {
     console.error(e);
-    viewEl.innerHTML = `<div class="card"><h2>Hoppla</h2><p class="muted">Die App konnte nicht starten: ${esc(e.message || e)}</p></div>`;
+    const netz = !navigator.onLine || /import|fetch|load|network/i.test(String(e.message || e));
+    viewEl.innerHTML = `<div class="card"><h2 style="margin-bottom:8px">${netz ? '📶 Keine Verbindung' : 'Hoppla'}</h2>
+      <p class="muted" style="margin-bottom:14px">${netz ? 'Die Küche konnte nicht geladen werden. Eure Daten sind sicher gespeichert – bitte mit Internet noch einmal versuchen.' : `Die App konnte nicht starten: ${esc(e.message || e)}`}</p>
+      <button class="btn block" data-act="neu-laden">Noch einmal versuchen</button></div>`;
+    document.getElementById('tabbar').hidden = true;
+    document.getElementById('fab-mic').hidden = true;
+    window.addEventListener('online', () => location.reload(), { once: true });
     return;
   }
   zeichnen(true);

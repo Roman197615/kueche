@@ -1,6 +1,9 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern.
 // Bei jeder neuen Version die Nummer erhöhen.
-const CACHE = 'unsere-kueche-v5';
+const CACHE = 'unsere-kueche-v6';
+// Firebase-Bibliothek: eigener Speicher, bleibt über App-Versionen hinweg. Version wie FB_V in js/store.js.
+const FB_CACHE = 'unsere-kueche-firebase-10.14.1';
+const FB_DATEIEN = ['app', 'firestore', 'auth'].map((n) => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${n}.js`);
 const DATEIEN = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/config.js', 'js/store.js', 'js/parser.js', 'js/ui.js', 'js/voice.js', 'js/ai.js', 'js/shopping.js', 'js/suggest.js',
@@ -11,11 +14,16 @@ const DATEIEN = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([
+    caches.open(CACHE).then((c) => c.addAll(DATEIEN)),
+    // Gleich mitladen, damit der allererste Start ohne Internet klappt; geht es gerade nicht, holt es fetch unten nach
+    caches.open(FB_CACHE).then((c) => c.addAll(FB_DATEIEN)).catch(() => {}),
+  ]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // Nur alte Speicher dieser App löschen: unter derselben Adresse liegen auch andere Apps
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('unsere-kueche-') && k !== CACHE && k !== FB_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -25,8 +33,7 @@ self.addEventListener('fetch', (e) => {
   // Firebase-Bibliothek (feste Version) → einmal laden, dann aus dem Speicher
   if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
     e.respondWith(caches.match(req).then((r) => r || fetch(req).then((res) => {
-      const kopie = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, kopie));
+      if (res.ok) { const kopie = res.clone(); caches.open(FB_CACHE).then((c) => c.put(req, kopie)); }
       return res;
     })));
     return;
@@ -36,5 +43,5 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(req).then((res) => {
     if (res.ok) { const kopie = res.clone(); caches.open(CACHE).then((c) => c.put(req, kopie)); }
     return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });

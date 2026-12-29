@@ -4,7 +4,7 @@
 // Solange hier `null` steht, speichert die App alles nur lokal
 // auf dem jeweiligen Gerät.
 //
-// Für Sync zwischen Annas und Romans iPhone: Anleitung in README.md
+// Für Sync zwischen zwei iPhones: Anleitung in README.md
 // (Abschnitt „Synchronisierung einrichten“) befolgen und dann den
 // Block aus der Firebase-Konsole hier einfügen, z. B.:
 //

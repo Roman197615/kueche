@@ -25,6 +25,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scrollbar-gutter: stable; } /* am Computer: Seite rückt nicht zur Seite, wenn der Rollbalken kommt oder geht */
 html, body { margin: 0; padding: 0; background: var(--creme); }
 body { font-size: 17px; line-height: 1.45; min-height: 100vh; overscroll-behavior-y: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -173,12 +174,12 @@ ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; 
 .slot .dish { flex: 1; min-width: 0; font-weight: 600; cursor: pointer; padding: 6px 0; }
 .slot .dish.add { color: var(--salbei); font-weight: 600; }
 .slot .dish .pers { white-space: nowrap; font-weight: 500; font-size: 13px; color: var(--braun-hell); margin-left: 6px; }
-.weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.weekstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .weekstrip a { text-decoration: none; color: inherit; background: var(--beige); border-radius: 12px; padding: 8px 2px; text-align: center; font-size: 13px; }
 .weekstrip a b { display: block; font-size: 16px; }
 .weekstrip a.today { background: var(--salbei-dunkel); color: #fff; }
-.weekstrip .dots { display: flex; gap: 3px; justify-content: center; margin-top: 4px; min-height: 6px; }
-.weekstrip .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--salbei); }
+.weekstrip .dots { display: flex; gap: 2px; justify-content: center; margin-top: 4px; min-height: 6px; }
+.weekstrip .dots i { flex: 0 1 6px; min-width: 0; height: 6px; border-radius: 50%; background: var(--salbei); }
 .weekstrip a.today .dots i { background: #fff; }
 
 /* ---------- Vorrat ---------- */

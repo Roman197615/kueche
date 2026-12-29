@@ -16,6 +16,7 @@
 <ul id="out"></ul>
 <script type="module">
 import { lebensmittelErkennen, absichtErkennen, planErkennen, rezeptErkennen, mengeText, nachschlagen, anzahl } from './js/parser.js';
+import { fehlendeFotos } from './js/store.js';
 import { listeErzeugen, skalieren } from './js/shopping.js';
 
 const out = document.getElementById('out');
@@ -89,6 +90,11 @@ pruef('Code statt Zahl → Standard', anzahl('<img src=x onerror=alert(1)>', 4) 
 pruef('Zahl mit Code dahinter → nur Zahl', anzahl('6<script>', 4) === 6);
 pruef('Text „4 Personen“ → 4', anzahl('4 Personen', 2) === 4);
 pruef('normale Zahl bleibt', anzahl(12, 4) === 12 && anzahl(null, 3) === 3);
+
+// Sicherung: fehlende Fotos erkennen
+const mitFotos = [{ photoId: 'a', originale: ['b', 'c'] }, { photoId: null }, { photoId: 'a' }];
+pruef('Fehlende Fotos erkannt', J(fehlendeFotos(mitFotos, [{ id: 'a', data: 'x' }, { id: 'b', data: null }])) === J(['b', 'c']));
+pruef('Alle Fotos da', fehlendeFotos(mitFotos, ['a', 'b', 'c'].map((id) => ({ id, data: 'x' }))).length === 0);
 
 // Mengen
 pruef('1500 g → 1,5 kg', mengeText(1500, 'g') === '1,5 kg', mengeText(1500, 'g'));

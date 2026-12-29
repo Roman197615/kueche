@@ -1,4 +1,4 @@
-// „Neu von Anna / Roman“: was die andere Person seit dem letzten „Gesehen“ eingetragen hat.
+// „Neu“: was die andere Person seit dem letzten „Gesehen“ eingetragen hat.
 import { state, ichEmail } from './store.js';
 import { gross } from './parser.js';
 
@@ -26,7 +26,7 @@ const BEREICHE = [
   { c: 'recipes', icon: '📖', text: (n) => `${n === 1 ? 'hat 1 neues Rezept' : `hat ${n} neue Rezepte`} angelegt`, name: (x) => x.title },
 ];
 
-/** [{ wer: 'Anna', zeilen: [{ icon, text, namen: [...] }] }] – leer, wenn nichts Neues da ist. */
+/** [{ wer: 'Vorname', zeilen: [{ icon, text, namen: [...] }] }] – leer, wenn nichts Neues da ist. */
 export function neuVomAnderen() {
   const ich = ichEmail();
   if (!ich) return [];

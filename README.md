@@ -7,7 +7,7 @@ Rezepte, Wochenplan, automatische Einkaufsliste und Vorrat (Kühlschrank, Tiefk�
 |---|---|---|
 | App | Web-App (HTML/CSS/JavaScript, kein Build) | 0 € |
 | Hosting | GitHub Pages | 0 € |
-| Sync Anna ↔ Roman | Google Firebase, Gratis-Tarif „Spark“ (optional) | 0 € |
+| Sync zwischen zwei iPhones | Google Firebase, Gratis-Tarif „Spark“ (optional) | 0 € |
 | KI | Google Gemini, Gratis-Schlüssel (optional) | 0 € |
 | Sprache | eingebaute Spracherkennung von Safari + Diktier-Mikrofon der iPhone-Tastatur | 0 € |
 
@@ -34,11 +34,12 @@ Die App funktioniert **ohne KI** und **ohne Sync** – beides kann man später d
 
 **Wichtig ohne Sync:** Daten liegen dann nur auf *diesem* iPhone. Darum entweder Sync einrichten (Schritt 3) oder in den Einstellungen regelmäßig **Sichern** (z. B. in iCloud Drive).
 
-## 3. Synchronisierung Anna ↔ Roman einrichten (Firebase, ca. 15 Minuten)
+## 3. Synchronisierung zwischen zwei iPhones einrichten (Firebase, ca. 15 Minuten)
 
 1. [console.firebase.google.com](https://console.firebase.google.com) mit einem Google-Konto öffnen → **Projekt erstellen** (Name z. B. `unsere-kueche`, Google Analytics **aus**). Tarif bleibt **Spark (kostenlos)** – keine Kreditkarte nötig.
 2. **Build → Authentication → Get started → E-Mail/Passwort** aktivieren.
-   Dann **Users → Add user**: Annas E-Mail + Passwort, und dasselbe für Roman.
+   Dann **Users → Add user**: für jede Person E-Mail + eigenes, langes Passwort (mindestens 12 Zeichen, nirgends sonst verwendet).
+   Danach **Settings → User actions**: Häkchen bei **„Enable create (sign-up)“** entfernen → **Save**. So kann sich niemand Fremder ein Konto anlegen.
 3. **Build → Firestore Database → Create database** → Standort **europe-west** (z. B. `eur3` oder `europe-west3 Frankfurt`) → „Start in **production mode**“.
 4. Reiter **Rules**: Inhalt der Datei [`firestore.rules`](firestore.rules) hineinkopieren, **die zwei Beispiel-E-Mails durch eure echten ersetzen**, **Publish**.
 5. Zahnrad **⚙ Projekteinstellungen → Allgemein → Meine Apps → `</>` (Web)** → Name „Küche“ → registrieren.
@@ -46,7 +47,7 @@ Die App funktioniert **ohne KI** und **ohne Sync** – beides kann man später d
 6. Diesen Block in [`js/config.js`](js/config.js) statt `export const firebaseConfig = null;` einsetzen
    (also `export const firebaseConfig = { apiKey: "…", … };`) und die Datei auf GitHub neu hochladen.
 7. **Authentication → Settings → Authorized domains → Add domain**: `DEIN-NAME.github.io`.
-8. App am iPhone neu öffnen → Anmeldebildschirm → mit der eigenen E-Mail anmelden. Fertig: Was Anna abhakt, sieht Roman sofort.
+8. App am iPhone neu öffnen → Anmeldebildschirm → mit der eigenen E-Mail anmelden. Fertig: Was eine Person abhakt, sieht die andere sofort.
 
 > Der `apiKey` von Firebase ist kein Geheimnis – er darf öffentlich im Code stehen. Geschützt sind eure Daten durch die Regeln aus Schritt 4 (nur eure zwei E-Mails dürfen lesen/schreiben).
 
@@ -59,7 +60,7 @@ Die App funktioniert **ohne KI** und **ohne Sync** – beides kann man später d
    Mit Sync gilt der Schlüssel automatisch für beide iPhones.
 
 Was die KI zusätzlich kann: freie, unsortierte Sätze besser verstehen und **neue Rezeptideen** aus dem Vorrat vorschlagen.
-Hinweis: In der Gratis-Stufe darf Google die Eingaben zur Verbesserung nutzen – für Rezepte und Einkaufslisten unbedenklich.
+Hinweis: Was die KI lesen soll (Texte, Links, Fotos), geht an Google. Laut den Gemini-Bedingungen (Stand 23.03.2026) wird es im EWR nicht zur Verbesserung der Google-Produkte verwendet, aber für begrenzte Zeit gespeichert, um Missbrauch zu erkennen.
 Falls Google das Modell umbenennt: in den Einstellungen unter „Erweitert“ ein aktuelles Modell eintragen (z. B. `gemini-2.5-flash`).
 
 ---
@@ -120,4 +121,4 @@ tests.html            Selbsttest der Erkennung (im Browser öffnen)
 ```
 
 Lokal testen: im Ordner `python -m http.server 8321` und `http://localhost:8321` öffnen.
-Nach Änderungen an den Dateien in `sw.js` die Versionsnummer (`unsere-kueche-v1`) erhöhen, damit die iPhones die neue Version sicher laden.
+Nach Änderungen an den Dateien in `sw.js` die Versionsnummer (`CACHE`) um eins erhöhen, damit die iPhones die neue Version sicher laden.
