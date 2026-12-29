@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern.
 // Bei jeder neuen Version die Nummer erhöhen.
-const CACHE = 'unsere-kueche-v7';
+const CACHE = 'unsere-kueche-v8';
 // Firebase-Bibliothek: eigener Speicher, bleibt über App-Versionen hinweg. Version wie FB_V in js/store.js.
 const FB_CACHE = 'unsere-kueche-firebase-10.14.1';
 const FB_DATEIEN = ['app', 'firestore', 'auth'].map((n) => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${n}.js`);

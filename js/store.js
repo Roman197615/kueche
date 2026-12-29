@@ -296,7 +296,8 @@ export async function foto(id) {
 export async function fotoSpeichern(dataUrl) {
   const id = neueId();
   fotoCache.set(id, dataUrl);
-  await adapter.savePhoto(id, dataUrl).catch(fehlerMelden);
+  // Nicht auf den Server warten: Bei schlechtem Netz käme das Bild sonst nie ins Rezept. Firebase merkt es sich am Gerät und schickt es nach.
+  adapter.savePhoto(id, dataUrl).catch(fehlerMelden);
   return id;
 }
 export function fotoLoeschen(id) {
